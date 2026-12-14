@@ -1,0 +1,4250 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>時光山洞大逃脫 - 國小二年級「幾時幾分」互動遊戲</title>
+    <!-- 引入像素與清晰繁體中文字體 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- Three.js 3D 引擎與 Tone.js 音效合成器 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        :root {
+            --bg-dungeon: #221C35;
+            --stone-gray: #5C5470;
+            --stone-dark: #383247;
+            --pure-white: #FFFFFF;
+            --coral-red: #FF5964;
+            --gold-yellow: #FFE74C;
+            --mint-green: #38E54D;
+            --cyan-glow: #4DEEEA;
+            --border-dark: #120E1D;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--border-dark);
+            color: var(--pure-white);
+            font-family: 'DotGothic16', 'Noto Sans TC', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 遊戲主容器 */
+        #game-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 1280px;
+            max-height: 740px;
+            background-color: var(--bg-dungeon);
+            border: 4px solid var(--stone-gray);
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.95);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 復古精緻質感卡片與按鈕 */
+        .pixel-box {
+            background-color: rgba(42, 35, 61, 0.92);
+            border: 3px solid var(--border-dark);
+            box-shadow: inset 2px 2px 0px rgba(255,255,255,0.18), inset -2px -2px 0px rgba(0,0,0,0.5);
+            border-radius: 8px;
+        }
+
+        .pixel-btn {
+            font-family: 'DotGothic16', 'Noto Sans TC', sans-serif;
+            font-weight: bold;
+            background-color: var(--gold-yellow);
+            color: var(--border-dark);
+            border: 3px solid var(--border-dark);
+            box-shadow: inset 2px 2px 0px #FFF8B8, inset -2px -2px 0px #C7A600, 0 4px 0 var(--border-dark);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.08s;
+            padding: 8px 18px;
+            font-size: 1.05rem;
+        }
+
+        .pixel-btn:active {
+            transform: translateY(3px);
+            box-shadow: inset 2px 2px 0px #FFF8B8, 0 1px 0 var(--border-dark);
+        }
+
+        .pixel-btn.red {
+            background-color: var(--coral-red);
+            color: var(--pure-white);
+            box-shadow: inset 2px 2px 0px #FF9AA1, inset -2px -2px 0px #B82530, 0 4px 0 var(--border-dark);
+        }
+
+        .pixel-btn.green {
+            background-color: var(--mint-green);
+            color: var(--border-dark);
+            box-shadow: inset 2px 2px 0px #9EFFA8, inset -2px -2px 0px #1E9E2D, 0 4px 0 var(--border-dark);
+        }
+
+        /* ================= 頂部狀態欄 (HUD) ================= */
+        #hud {
+            height: 64px;
+            background-color: #241D36;
+            border-bottom: 4px solid var(--border-dark);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 12px;
+            z-index: 20;
+            gap: 6px;
+        }
+
+        .hud-left, .hud-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hud-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+
+        .timer-box {
+            background-color: #1A1528;
+            border: 3px solid var(--coral-red);
+            color: var(--gold-yellow);
+            font-size: 1.2rem;
+            letter-spacing: 1px;
+        }
+
+        .timer-warning {
+            animation: pulseRed 0.6s infinite alternate;
+        }
+
+        @keyframes pulseRed {
+            from { background-color: #1A1528; color: var(--gold-yellow); }
+            to { background-color: #591620; color: #FFFFFF; }
+        }
+
+        .inventory-slots {
+            display: flex;
+            gap: 5px;
+        }
+
+        .inv-slot {
+            width: 32px;
+            height: 32px;
+            background-color: #1A1528;
+            border: 2px solid var(--stone-gray);
+            border-radius: 5px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.05rem;
+        }
+
+        .inv-slot.unlocked {
+            border-color: var(--gold-yellow);
+            background-color: #3D3352;
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.3); }
+            100% { transform: scale(1); }
+        }
+
+        #exit-game-btn {
+            padding: 6px 12px;
+            font-size: 0.9rem;
+        }
+
+        /* ================= 3D 遊戲主畫布區 ================= */
+        #canvas-container {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            overflow: hidden;
+            cursor: grab;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        #three-mount {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 靠近設施時才出現的互動對話框 */
+        #proximity-dialog {
+            position: absolute;
+            bottom: 22px;
+            left: 50%;
+            transform: translateX(-50%) translateY(15px);
+            width: 90%;
+            max-width: 460px;
+            background: rgba(24, 19, 40, 0.95);
+            border: 3px solid var(--gold-yellow);
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.85), 0 0 18px rgba(255, 231, 76, 0.25);
+            padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            z-index: 25;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+
+        #proximity-dialog.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+            pointer-events: auto;
+        }
+
+        .dialog-info {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            text-align: left;
+        }
+
+        .dialog-title {
+            font-size: 1.05rem;
+            font-weight: bold;
+            color: var(--gold-yellow);
+        }
+
+        .dialog-desc {
+            font-family: 'Noto Sans TC', sans-serif;
+            font-size: 0.88rem;
+            color: #CBD5E1;
+        }
+
+        /* 主角頭頂動態表情氣泡（例如踩水喊「唉唷！」） */
+        #hero-speech-bubble {
+            position: absolute;
+            background: #FFFFFF;
+            color: #120E1D;
+            border: 3px solid #120E1D;
+            border-radius: 14px;
+            padding: 4px 12px;
+            font-family: 'Noto Sans TC', sans-serif;
+            font-weight: 900;
+            font-size: 0.95rem;
+            box-shadow: 0 4px 0 #120E1D;
+            pointer-events: none;
+            z-index: 22;
+            transform: translate(-50%, -100%);
+            white-space: nowrap;
+            display: none;
+        }
+        #hero-speech-bubble::after {
+            content: "";
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 8px 6px 0;
+            border-style: solid;
+            border-color: #120E1D transparent transparent;
+        }
+
+        /* 左下角即時平面小地圖 */
+        #minimap-box {
+            position: absolute;
+            bottom: 14px;
+            left: 16px;
+            width: 196px;
+            background: rgba(18, 14, 29, 0.88);
+            border: 3px solid var(--stone-gray);
+            border-radius: 10px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.75);
+            padding: 6px;
+            z-index: 18;
+            pointer-events: none;
+        }
+
+        .minimap-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.74rem;
+            color: var(--gold-yellow);
+            margin-bottom: 4px;
+            padding: 0 2px;
+        }
+
+        #minimapCanvas {
+            width: 100%;
+            height: 84px;
+            background: #1B162B;
+            border: 1px solid #383247;
+            border-radius: 5px;
+            display: block;
+        }
+
+        .minimap-legend {
+            display: flex;
+            justify-content: space-between;
+            font-family: 'Noto Sans TC', sans-serif;
+            font-size: 0.66rem;
+            color: #CBD5E1;
+            margin-top: 3px;
+        }
+
+        /* 行動端虛擬方向鍵 */
+        #mobile-controls {
+            position: absolute;
+            bottom: 14px;
+            right: 16px;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .d-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 44px);
+            grid-template-rows: repeat(2, 44px);
+            gap: 4px;
+            pointer-events: auto;
+            opacity: 0.82;
+        }
+
+        .d-btn {
+            background: rgba(92, 84, 112, 0.85);
+            border: 2px solid var(--border-dark);
+            border-radius: 8px;
+            color: white;
+            font-size: 1.1rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 3px 0 var(--border-dark);
+        }
+        .d-btn:active { transform: translateY(2px); background: var(--gold-yellow); color: var(--border-dark); }
+        .d-up { grid-column: 2; grid-row: 1; }
+        .d-left { grid-column: 1; grid-row: 2; }
+        .d-down { grid-column: 2; grid-row: 2; }
+        .d-right { grid-column: 3; grid-row: 2; }
+
+        /* ================= 覆蓋層 (開始畫面 / 3秒漩渦 / 結算 / 離開確認) ================= */
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(18, 14, 29, 0.94);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .hidden { display: none !important; }
+
+        .title-logo {
+            font-size: clamp(1.8rem, 4vw, 2.9rem);
+            color: var(--gold-yellow);
+            text-shadow: 4px 4px 0 var(--coral-red), 6px 6px 0 var(--border-dark);
+            margin-bottom: 12px;
+            letter-spacing: 2px;
+        }
+
+        .subtitle-card {
+            max-width: 620px;
+            padding: 18px 24px;
+            margin-bottom: 18px;
+            line-height: 1.65;
+            font-size: 0.98rem;
+            color: #EAE6F5;
+        }
+
+        /* 學生資料輸入表單 */
+        .student-form {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 2px dashed rgba(255, 255, 255, 0.2);
+        }
+
+        .form-field {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
+        }
+
+        .form-field label {
+            font-family: 'Noto Sans TC', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--gold-yellow);
+        }
+
+        .pixel-input {
+            font-family: 'Noto Sans TC', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            background-color: #1A1528;
+            color: var(--pure-white);
+            border: 2px solid var(--stone-gray);
+            border-radius: 6px;
+            padding: 6px 10px;
+            width: 125px;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        .pixel-input:focus {
+            border-color: var(--gold-yellow);
+        }
+
+        .form-error {
+            width: 100%;
+            color: #FF858D;
+            font-family: 'Noto Sans TC', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 700;
+            min-height: 20px;
+        }
+
+        /* ================= 互動解謎彈窗 (高對比鐘面教學區) ================= */
+        #puzzle-modal {
+            position: absolute;
+            inset: 0;
+            background: rgba(18, 14, 29, 0.84);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 40;
+            padding: 12px;
+        }
+
+        .puzzle-card {
+            background-color: var(--pure-white);
+            color: var(--border-dark);
+            border: 4px solid var(--border-dark);
+            border-radius: 14px;
+            box-shadow: 0 10px 0 var(--border-dark), 0 0 35px rgba(255, 231, 76, 0.4);
+            width: 100%;
+            max-width: 780px;
+            padding: 18px 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .puzzle-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 3px dashed #CBD5E1;
+            padding-bottom: 8px;
+        }
+
+        .puzzle-tag {
+            background: var(--bg-dungeon);
+            color: var(--gold-yellow);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+        }
+
+        .puzzle-body {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+        }
+
+        .clocks-wrapper {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .clock-unit {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .clock-label {
+            font-size: 0.95rem;
+            font-weight: 900;
+            background: #F1F5F9;
+            padding: 2px 10px;
+            border-radius: 6px;
+            border: 2px solid #94A3B8;
+        }
+
+        .clock-canvas-interactive {
+            cursor: pointer;
+            border-radius: 50%;
+            transition: transform 0.12s;
+        }
+        .clock-canvas-interactive:hover {
+            transform: scale(1.03);
+        }
+
+        .tts-btn {
+            font-family: 'Noto Sans TC', sans-serif;
+            font-weight: 700;
+            font-size: 0.88rem;
+            background: #E2E8F0;
+            color: #1E293B;
+            border: 2px solid #64748B;
+            border-radius: 8px;
+            padding: 5px 12px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            box-shadow: 0 2px 0 #475569;
+        }
+        .tts-btn:active { transform: translateY(2px); box-shadow: none; }
+
+        .puzzle-right {
+            flex: 1;
+            min-width: 260px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .question-text {
+            font-family: 'Noto Sans TC', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 900;
+            color: var(--border-dark);
+            line-height: 1.45;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .opt-btn {
+            font-family: 'Noto Sans TC', sans-serif;
+            font-size: 1.08rem;
+            font-weight: 700;
+            padding: 11px 16px;
+            background: #F8FAFC;
+            border: 3px solid var(--border-dark);
+            border-radius: 8px;
+            box-shadow: 0 4px 0 var(--border-dark);
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.1s;
+        }
+
+        .opt-btn:hover { background: #FEF9C3; }
+        .opt-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--border-dark); }
+
+        .dial-controls {
+            background: #F1F5F9;
+            border: 2px solid #94A3B8;
+            border-radius: 8px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .dial-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .dial-row span {
+            font-family: 'Noto Sans TC', sans-serif;
+            font-weight: 700;
+            font-size: 0.95rem;
+        }
+
+        .mini-btn {
+            font-family: 'Noto Sans TC', sans-serif;
+            font-weight: 900;
+            padding: 6px 10px;
+            border: 2px solid var(--border-dark);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            box-shadow: 0 2px 0 var(--border-dark);
+        }
+        .mini-btn:active { transform: translateY(2px); box-shadow: none; }
+        .mini-btn.hour { background: #FFD6D9; color: #9E141E; }
+        .mini-btn.min { background: #FEF08A; color: #854D0E; }
+
+        .feedback-banner {
+            font-family: 'Noto Sans TC', sans-serif;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.98rem;
+            display: none;
+            line-height: 1.4;
+        }
+        .feedback-banner.error {
+            display: block;
+            background: #FFE4E6;
+            color: #BE123C;
+            border: 2px solid #FB7185;
+        }
+        .feedback-banner.success {
+            display: block;
+            background: #DCFCE7;
+            color: #15803D;
+            border: 2px solid #4ADE80;
+        }
+
+        /* 浮動提示氣泡 */
+        #toast-msg {
+            position: absolute;
+            top: 76px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--gold-yellow);
+            color: var(--border-dark);
+            border: 3px solid var(--border-dark);
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 1rem;
+            z-index: 35;
+            box-shadow: 0 4px 0 var(--border-dark);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.25s;
+        }
+        #toast-msg.show { opacity: 1; }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- 頂部狀態列 -->
+    <div id="hud">
+        <div class="hud-left">
+            <div class="hud-badge pixel-box">
+                <span>⏳</span>
+                <span id="hud-stage">山洞 1 - 0/5</span>
+            </div>
+
+            <div class="hud-badge timer-box" id="timer-display">
+                <span>⏰</span>
+                <span id="time-text">03:00</span>
+            </div>
+        </div>
+
+        <div class="hud-right">
+            <div class="hud-badge pixel-box" title="收集5個道具並取得鑰匙開啟出口大門">
+                <div class="inventory-slots" id="inv-slots">
+                    <div class="inv-slot">?</div>
+                    <div class="inv-slot">?</div>
+                    <div class="inv-slot">?</div>
+                    <div class="inv-slot">?</div>
+                    <div class="inv-slot">?</div>
+                </div>
+                <div class="inv-slot" id="key-slot" title="逃脫鑰匙（完成5關後出現）" style="margin-left:4px; border-color:#64748B;">🔒</div>
+            </div>
+            <button id="exit-game-btn" class="pixel-btn red" title="離開目前冒險">🚪 離開</button>
+        </div>
+    </div>
+
+    <!-- 浮動提示 -->
+    <div id="toast-msg">獲得黃金齒輪！</div>
+
+    <!-- 3D 遊戲主畫布區 -->
+    <div id="canvas-container">
+        <div id="three-mount"></div>
+
+        <!-- 左下角山洞平面雷達小地圖 -->
+        <div id="minimap-box">
+            <div class="minimap-header">
+                <span>🗺️ 山洞平面圖</span>
+                <span id="minimap-key-status" style="color:#94A3B8;">鑰匙未出現</span>
+            </div>
+            <canvas id="minimapCanvas" width="184" height="84"></canvas>
+            <div class="minimap-legend">
+                <span><b style="color:#FFE74C;">●</b>滴答</span>
+                <span><b style="color:#4DEEEA;">◆</b>關卡</span>
+                <span><b style="color:#38E54D;">▮</b>出口</span>
+            </div>
+        </div>
+
+        <!-- 主角頭頂動態氣泡 -->
+        <div id="hero-speech-bubble">唉唷！</div>
+
+        <!-- 靠近設施時才出現的互動對話框 -->
+        <div id="proximity-dialog">
+            <div class="dialog-info">
+                <div class="dialog-title" id="dialog-title">發條石碑</div>
+                <div class="dialog-desc" id="dialog-desc">石碑上散發著微弱的時光波動...</div>
+            </div>
+            <button id="dialog-action-btn" class="pixel-btn">🔍 調查</button>
+        </div>
+
+        <!-- 行動端虛擬方向鍵 -->
+        <div id="mobile-controls">
+            <div class="d-pad">
+                <button class="d-btn d-up" data-dir="up">▲</button>
+                <button class="d-btn d-left" data-dir="left">◀</button>
+                <button class="d-btn d-down" data-dir="down">▼</button>
+                <button class="d-btn d-right" data-dir="right">▶</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 1. 開始標題畫面 -->
+    <div id="start-screen" class="overlay-screen">
+        <div class="title-logo">⏳ 時光山洞大逃脫</div>
+        <div class="subtitle-card pixel-box">
+            <p style="color:#FFE74C; font-weight:bold; margin-bottom:6px;">【國小二年級數學・幾時幾分 密室探險】</p>
+            <p>糟糕！時空小旅人「滴答」被捲進時間漩渦，掉進昏暗山洞裡！請用<strong>方向鍵</strong>（或點擊地面）看左下角小地圖探索，解開 <strong>5 個微光設施</strong>取得<strong>黃金鑰匙</strong>，在 <strong>3 分鐘</strong>內逃出兩座山洞！</p>
+            <div style="display:flex; justify-content:center; gap:16px; margin-top:8px; font-size:0.9rem;">
+                <span style="color:#FF5964;">■ 珊瑚紅短針 ＝ 時針</span>
+                <span style="color:#FFE74C;">■ 金幣黃長針 ＝ 分針</span>
+            </div>
+
+            <!-- 學生資料輸入區 -->
+            <div class="student-form">
+                <div class="form-field">
+                    <label for="stu-class">班級</label>
+                    <input type="text" id="stu-class" class="pixel-input" placeholder="例如：201" maxlength="10">
+                </div>
+                <div class="form-field">
+                    <label for="stu-seat">座號</label>
+                    <input type="text" id="stu-seat" class="pixel-input" placeholder="例如：05" maxlength="5">
+                </div>
+                <div class="form-field">
+                    <label for="stu-name">姓名</label>
+                    <input type="text" id="stu-name" class="pixel-input" placeholder="請輸入姓名" maxlength="12">
+                </div>
+                <div class="form-error" id="form-error-msg"></div>
+            </div>
+        </div>
+        <button id="start-btn" class="pixel-btn" style="font-size:1.3rem; padding:12px 36px;">▶ 開始冒險</button>
+    </div>
+
+    <!-- 2. 3秒時間漩渦過場動畫畫面 -->
+    <div id="vortex-screen" class="overlay-screen hidden" style="background:#120E1D; padding:0;">
+        <canvas id="vortex-canvas" style="width:100%; height:100%; display:block;"></canvas>
+        <button id="skip-vortex-btn" class="pixel-btn" style="position:absolute; top:16px; right:16px; padding:6px 14px; font-size:0.9rem; z-index:60;">跳過 ▶</button>
+        <div style="position:absolute; bottom:28px; left:50%; transform:translateX(-50%); background:rgba(18,14,29,0.88); border:2px solid #FFE74C; padding:8px 20px; border-radius:8px; font-size:1.15rem; color:#FFE74C; white-space:nowrap;">
+            哇啊——！被吞進時間的漩渦了！
+        </div>
+    </div>
+
+    <!-- 3. 互動鐘面解題彈窗 -->
+    <div id="puzzle-modal" class="hidden">
+        <div class="puzzle-card">
+            <div class="puzzle-header">
+                <span class="puzzle-tag" id="pz-goal-tag">學習目標 1：認識長短針</span>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <button type="button" id="tts-read-btn" class="tts-btn">🔊 聽題目</button>
+                    <button id="close-pz-btn" style="background:none; border:none; font-size:1.4rem; cursor:pointer; font-weight:bold; color:#64748B;">✖</button>
+                </div>
+            </div>
+
+            <div class="puzzle-body">
+                <div class="clocks-wrapper">
+                    <div class="clock-unit">
+                        <span class="clock-label" id="clock1-label">現在時刻</span>
+                        <canvas id="clockCanvas1" width="230" height="230"></canvas>
+                    </div>
+                    <div class="clock-unit hidden" id="clock2-unit">
+                        <span class="clock-label" id="clock2-label">後來時刻</span>
+                        <canvas id="clockCanvas2" width="230" height="230"></canvas>
+                    </div>
+                </div>
+
+                <div class="puzzle-right">
+                    <div class="question-text" id="pz-question">現在是幾時幾分？</div>
+                    <div id="pz-subhint" style="font-family:'Noto Sans TC',sans-serif; font-size:0.88rem; color:#64748B; font-weight:700;"></div>
+
+                    <div class="options-grid" id="pz-options"></div>
+
+                    <div class="dial-controls hidden" id="pz-dial-controls">
+                        <div class="dial-row" id="dial-hour-row">
+                            <span style="color:#E11D48;">短針（時針）：</span>
+                            <div>
+                                <button class="mini-btn hour" id="btn-h-minus">- 1 時</button>
+                                <button class="mini-btn hour" id="btn-h-plus">+ 1 時</button>
+                            </div>
+                        </div>
+                        <div class="dial-row" id="dial-min-row">
+                            <span style="color:#B45309;">長針（分針）：</span>
+                            <div>
+                                <button class="mini-btn min" id="btn-m-minus5">-5分</button>
+                                <button class="mini-btn min" id="btn-m-minus1">-1分</button>
+                                <button class="mini-btn min" id="btn-m-plus1">+1分</button>
+                                <button class="mini-btn min" id="btn-m-plus5">+5分</button>
+                            </div>
+                        </div>
+                        <button class="pixel-btn green" id="submit-dial-btn" style="margin-top:4px; width:100%;">✔ 確定這個時刻！</button>
+                    </div>
+
+                    <div class="feedback-banner" id="pz-feedback"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. 自訂離開確認視窗 -->
+    <div id="exit-confirm-modal" class="overlay-screen hidden" style="z-index:65; background:rgba(18,14,29,0.88);">
+        <div class="subtitle-card pixel-box" style="max-width:420px;">
+            <h3 style="color:#FFE74C; font-size:1.4rem; margin-bottom:10px;">🚪 確定要離開山洞嗎？</h3>
+            <p style="font-family:'Noto Sans TC',sans-serif; font-size:1rem;">現在離開的話，目前的探險紀錄會以「未完成」同步至老師的成績表並回到主畫面喔！</p>
+            <div style="display:flex; justify-content:center; gap:16px; margin-top:20px;">
+                <button id="cancel-exit-btn" class="pixel-btn green">繼續探險</button>
+                <button id="confirm-exit-btn" class="pixel-btn red">確定離開</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. 過關 / 時間到結算畫面 -->
+    <div id="end-screen" class="overlay-screen hidden">
+        <div class="title-logo" id="end-title">🎉 成功逃出時光山洞！</div>
+        <div class="subtitle-card pixel-box" id="end-desc">
+            你太厲害了！順利解開兩個山洞共 10 個時間機關，成為真正的時間小大師！
+        </div>
+        <button id="restart-btn" class="pixel-btn" style="font-size:1.25rem; padding:12px 30px;">↻ 再玩一次</button>
+    </div>
+
+    <!-- 6. 走進第一個山洞大門的平滑過場黑幕 -->
+    <div id="cave-transition-overlay" style="position:absolute; inset:0; background:#120E1D; opacity:0; pointer-events:none; z-index:45; display:flex; flex-direction:column; justify-content:center; align-items:center; transition:opacity 0.65s ease;">
+        <div id="transition-title" style="font-size:1.6rem; color:#FFE74C; text-shadow:3px 3px 0 #120E1D; margin-bottom:8px;">🚪 穿過時光石門...</div>
+        <div id="transition-sub" style="font-family:'Noto Sans TC',sans-serif; font-size:1.05rem; color:#4DEEEA;">正在前往更深處的第二個山洞！</div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. Web Audio / Tone.js 音效合成器 (包含鐘乳石清脆水滴音效)
+ * ============================================================================
+ */
+const SoundFX = {
+    initialized: false,
+    synth: null,
+    dripSynth: null,
+    lastDripTime: 0,
+    unlock() {
+        try {
+            if (typeof Tone !== "undefined" && Tone.context && Tone.context.state !== "running") {
+                Tone.context.resume();
+            }
+            if (!this.initialized) {
+                this.init();
+            }
+        } catch (e) { /* 忽略瀏覽器音訊權限限制 */ }
+    },
+    init() {
+        if (this.initialized) return;
+        try {
+            if (typeof Tone !== "undefined") {
+                Tone.start();
+                if (Tone.context && Tone.context.state !== "running") {
+                    Tone.context.resume();
+                }
+            }
+            this.synth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "square" },
+                envelope: { attack: 0.01, decay: 0.1, sustain: 0.1, release: 0.2 }
+            }).toDestination();
+            this.synth.volume.value = -11;
+
+            this.dripSynth = new Tone.Synth({
+                oscillator: { type: "sine" },
+                envelope: { attack: 0.005, decay: 0.12, sustain: 0, release: 0.1 }
+            }).toDestination();
+            this.dripSynth.volume.value = -18;
+
+            this.initialized = true;
+        } catch (e) { console.warn("Audio init skipped", e); }
+    },
+    playClick() {
+        this.unlock();
+        if (!this.initialized) return;
+        this.synth.triggerAttackRelease("C5", "32n");
+    },
+    playTick() {
+        this.unlock();
+        if (!this.initialized) return;
+        this.synth.triggerAttackRelease("G5", "64n");
+    },
+    playDrip() {
+        if (!this.initialized || GameState.phase !== "PLAYING") return;
+        if (typeof Tone !== "undefined" && Tone.context && Tone.context.state !== "running") return;
+        const now = Tone.now();
+        if (now - this.lastDripTime < 0.08) return;
+        this.lastDripTime = now;
+        try {
+            const notes = ["C6", "D6", "E6", "G6"];
+            const note = notes[Math.floor(Math.random() * notes.length)];
+            this.dripSynth.triggerAttackRelease(note, "32n", now + 0.005);
+        } catch (e) { /* 忽略密集觸發時間誤差 */ }
+    },
+    playSuccess() {
+        this.unlock();
+        if (!this.initialized) return;
+        const now = Tone.now();
+        this.synth.triggerAttackRelease("C5", "16n", now);
+        this.synth.triggerAttackRelease("E5", "16n", now + 0.09);
+        this.synth.triggerAttackRelease("G5", "16n", now + 0.18);
+        this.synth.triggerAttackRelease("C6", "8n", now + 0.27);
+    },
+    playError() {
+        this.unlock();
+        if (!this.initialized) return;
+        const now = Tone.now();
+        this.synth.triggerAttackRelease("E3", "16n", now);
+        this.synth.triggerAttackRelease("C3", "8n", now + 0.12);
+    },
+    playVortex() {
+        this.unlock();
+        if (!this.initialized) return;
+        const now = Tone.now();
+        ["C4", "E4", "G4", "B4", "D5", "F#5", "A5", "C6"].forEach((n, i) => {
+            this.synth.triggerAttackRelease(n, "32n", now + i * 0.12);
+        });
+    },
+    playDoorOpen() {
+        this.unlock();
+        if (!this.initialized) return;
+        const now = Tone.now();
+        this.synth.triggerAttackRelease("G4", "8n", now);
+        this.synth.triggerAttackRelease("D5", "4n", now + 0.15);
+    }
+};
+
+/**
+ * ============================================================================
+ * 2. Google 試算表紀錄同步模組 & 國小二年級「幾時幾分」動態題庫
+ * ============================================================================
+ */
+const GOOGLE_SHEET_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbwRDWtOP_X6iOH77pwZDkBngPpDMiilSTE5uwN1La42_gT_sxRYsym9eEB3V_2AqPaarg/exec";
+
+const SheetLogger = {
+    sent: false,
+    reset() {
+        this.sent = false;
+    },
+    formatSeconds(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${m}分${String(s).padStart(2, "0")}秒`;
+    },
+    getFormattedNow() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    },
+    sendRecord(exitOrIncompleteReason = "") {
+        if (this.sent) return;
+        if (!GameState.student.className && !GameState.student.studentName) return;
+        this.sent = true;
+
+        const totalSec = GameState.cave1Elapsed + GameState.cave2Elapsed;
+        const payload = {
+            completedAt: this.getFormattedNow(),
+            className: GameState.student.className,
+            seatNumber: GameState.student.seatNumber,
+            studentName: GameState.student.studentName,
+            cave1Time: this.formatSeconds(GameState.cave1Elapsed),
+            cave2Time: GameState.cave === 2 ? this.formatSeconds(GameState.cave2Elapsed) : "未進入",
+            totalTime: this.formatSeconds(totalSec),
+            wrongCount: GameState.wrongCount,
+            exitOrIncomplete: exitOrIncompleteReason
+        };
+
+        if (!GOOGLE_SHEET_WEBHOOK_URL) return;
+
+        fetch(GOOGLE_SHEET_WEBHOOK_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+        }).catch(err => console.warn("試算表同步失敗:", err));
+    }
+};
+
+// 動態隨機題庫生成器（每次遊玩皆生成不同題目，確保選項絕不重複，並深度融入迷思概念診斷）
+let lastGeneratedSignature = "";
+function generateCavesData() {
+    const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    const shuffle = arr => [...arr].sort(() => Math.random() - 0.5);
+    const fmt = (h, m) => `${h} 時 ${String(m).padStart(2, "0")} 分`;
+    const fmtDigital = (h, m) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    const prevHour = h => (h === 1 ? 12 : h - 1);
+    const nextHour = h => (h === 12 ? 1 : h + 1);
+
+    // 選項防重複與補齊工具：回傳 4 個（不超過 5 個）絕對不重複且具迷思診斷力的選項
+    function buildUniqueOptions(correctAns, distractorList, fallbackPool) {
+        const set = new Set([correctAns]);
+        for (const d of distractorList) {
+            if (d && !set.has(d)) set.add(d);
+            if (set.size === 4) break;
+        }
+        for (const f of shuffle(fallbackPool)) {
+            if (f && !set.has(f)) set.add(f);
+            if (set.size === 4) break;
+        }
+        return shuffle([...set]);
+    }
+
+    // ==================== 山洞 1（5 個關卡） ====================
+
+    // 山洞 1 - 關卡 1：目標 1（長短針功能區分 / 1大格=5分鐘刻度意義 / 0分與60分認知衝突）
+    const c1q1Mode = pick(["click_hand", "scale_grid", "zero_sixty"]);
+    let q1Chosen;
+    if (c1q1Mode === "click_hand") {
+        const isHour = Math.random() < 0.5;
+        const h1 = randInt(2, 10);
+        const m1 = pick([15, 20, 25, 35, 40]);
+        q1Chosen = {
+            type: "click_hand",
+            targetHand: isHour ? "hour" : "minute",
+            h: h1, m: m1,
+            q: isHour
+                ? "請點一下鐘面上用來表示「幾時」的『時針』。"
+                : "請點一下鐘面上用來表示「幾分」的『分針』。",
+            sub: "（提示：短針看幾時、長針看幾分，直接在針上點一下）",
+            hint: isHour
+                ? "提示：比較短、比較粗的那一根才是「時針」喔！"
+                : "提示：比較長、指到外圈小刻度的那一根才是「分針」喔！"
+        };
+    } else if (c1q1Mode === "scale_grid") {
+        const bigNum = pick([2, 3, 4, 6, 7, 8, 9]);
+        const ans = `${bigNum * 5} 分鐘`;
+        q1Chosen = {
+            type: "choice",
+            h: 12, m: bigNum * 5,
+            q: `分針從 12 走到大數字「${bigNum}」，一共走了幾分鐘？`,
+            sub: "（迷思診斷：大數字代表幾時，外圈小刻度才是分鐘喔！）",
+            options: buildUniqueOptions(
+                ans,
+                [`${bigNum} 分鐘`, `${bigNum * 5 + 5} 分鐘`, `${Math.max(5, bigNum * 5 - 5)} 分鐘`],
+                ["10 分鐘", "15 分鐘", "20 分鐘", "25 分鐘", "30 分鐘", "35 分鐘", "40 分鐘", "45 分鐘"]
+            ),
+            answer: ans,
+            hint: `提示：不能直接把大數字 ${bigNum} 當分鐘！1 大格有 5 小格（5 分鐘），走到 ${bigNum} 是 5 × ${bigNum} ＝ ${bigNum * 5} 分鐘！`
+        };
+    } else {
+        const exactH = randInt(2, 11);
+        const ans = `${exactH} 時 00 分（${exactH} 時整）`;
+        q1Chosen = {
+            type: "choice",
+            h: exactH, m: 0,
+            q: `分針剛好走完 1 圈（60 分鐘）指在「12」，短針指在「${exactH}」，現在該怎麼報讀？`,
+            sub: "（思考「0 分」與「60 分」在整點時刻的讀法）",
+            options: buildUniqueOptions(
+                ans,
+                [`${exactH} 時 60 分`, `${exactH} 時 12 分`, `${prevHour(exactH)} 時 60 分`],
+                [`${nextHour(exactH)} 時 00 分`, `${exactH} 時 05 分`]
+            ),
+            answer: ans,
+            hint: `提示：分針走滿 60 小格指到 12 時，就進位成下一個整點，讀作「${exactH} 時 00 分（${exactH} 時整）」，不讀作 60 分喔！`
+        };
+    }
+
+    // 山洞 1 - 關卡 2：目標 2（迷思：直接以「大數字」當分鐘數 & 混淆長短針功能）
+    let h2 = randInt(2, 10);
+    let m2BigNum = pick([2, 3, 4, 5, 6, 7, 8, 9]);
+    if (m2BigNum === h2) m2BigNum = (m2BigNum % 9) + 2; // 確保大數字與時針不同，讓迷思誘答更有鑑別度
+    const m2 = m2BigNum * 5;
+    const ans2 = fmt(h2, m2);
+    const distractor2_BigNumAsMin = fmt(h2, m2BigNum); // 迷思：直接把大數字 m2BigNum 當成幾分
+    const distractor2_SwapHands = fmt(m2BigNum, h2 * 5); // 迷思：把長針看成幾時、短針看成幾分
+    const q2Opts = buildUniqueOptions(
+        ans2,
+        [distractor2_BigNumAsMin, distractor2_SwapHands],
+        [fmt(nextHour(h2), m2), fmt(prevHour(h2), m2), fmt(h2, (m2 + 5) % 60)]
+    );
+
+    // 山洞 1 - 關卡 3：目標 2（非整五分精細刻度報讀 ＋ 避免把大數字當分鐘）
+    const h3 = randInt(1, 11);
+    const baseNum3 = pick([2, 3, 4, 5, 6, 7, 8]);
+    const offset3 = pick([1, 2, 3, 4]);
+    const m3 = baseNum3 * 5 + offset3;
+    const ans3 = fmt(h3, m3);
+    const q3Opts = buildUniqueOptions(
+        ans3,
+        [fmt(h3, baseNum3 + offset3), fmt(h3, baseNum3 * 5), fmt(baseNum3, h3 * 5)],
+        [fmt(h3, m3 + 5), fmt(nextHour(h3), m3), fmt(h3, Math.max(1, m3 - 5))]
+    );
+
+    // 山洞 1 - 關卡 4：目標 3（視覺鄰近效應：接近下一個數字時誤判為已到該整點）
+    const h4 = pick([4, 6, 7, 8, 9, 10]);
+    const m4 = pick([50, 55]);
+    const nextH4 = nextHour(h4);
+    const ans4 = fmt(h4, m4);
+    const q4Opts = buildUniqueOptions(
+        ans4,
+        [
+            fmt(nextH4, m4),        // 迷思：看到短針很靠近 nextH4 就誤判成 nextH4 時 55 分
+            fmt(nextH4, m4 / 5),    // 迷思：視覺鄰近＋大數字當分鐘（如 9 時 11 分）
+            fmt(h4, m4 / 5)         // 迷思：大數字 10 或 11 當分鐘
+        ],
+        [fmt(prevHour(h4), m4), fmt(h4, 45)]
+    );
+
+    // 山洞 1 - 關卡 5：目標 1 & 2 & 3（手動撥出非整五分或接近整點時刻）
+    const h5 = randInt(3, 9);
+    const m5 = pick([15, 25, 35, 45, 50]);
+
+    const cave1 = [
+        {
+            id: "c1_1", x: -15.2, z: -5.2, modelType: "gear_stele",
+            name: "發條石碑",
+            desc: "石碑上刻著長短針與 60 小格的秘密！",
+            goal: "目標 1：長短針與雙重刻度意義",
+            type: q1Chosen.type,
+            targetHand: q1Chosen.targetHand,
+            h1: q1Chosen.h, m1: q1Chosen.m,
+            question: q1Chosen.q,
+            subHint: q1Chosen.sub,
+            options: q1Chosen.options,
+            answer: q1Chosen.answer,
+            hint: q1Chosen.hint,
+            rewardIcon: "⚙️", rewardName: "黃金齒輪"
+        },
+        {
+            id: "c1_2", x: -10.4, z: 4.6, modelType: "crystal_altar",
+            name: "藍色水晶祭壇",
+            desc: "祭壇上的藍色水晶正在考驗你會不會看錯大數字與分鐘！",
+            goal: "目標 2：報讀鐘面時刻（刻度辨析）",
+            type: "choice",
+            h1: h2, m1: m2,
+            question: "請仔細看長短針指的位置，現在是幾時幾分？",
+            subHint: "（小心：長針看分鐘要 5 個一數，不能直接唸大數字喔！）",
+            options: q2Opts,
+            answer: ans2,
+            hint: `提示：紅色短針走過 ${h2} 是 ${h2} 時；黃色長針指在數字 ${m2BigNum}，要算 5 × ${m2BigNum} ＝ ${m2} 分，不是 ${m2BigNum} 分喔！`,
+            rewardIcon: "💎", rewardName: "藍光水晶"
+        },
+        {
+            id: "c1_3", x: -2.4, z: -2.2, modelType: "crystal_chest",
+            name: "青藍水晶箱",
+            desc: "寶箱鎖孔需要精準數出外圈小刻度的分鐘數！",
+            goal: "目標 2：精細小刻度報讀",
+            type: "choice",
+            h1: h3, m1: m3,
+            question: "數一數外圈小刻度，現在是幾時幾分？",
+            subHint: "（先 5 個一數到大數字，再 1 個一數小格）",
+            options: q3Opts,
+            answer: ans3,
+            hint: `提示：分針走過數字 ${baseNum3} 是 ${baseNum3 * 5} 分，再往後數 ${offset3} 小格，合起來是 ${m3} 分！`,
+            rewardIcon: "🧭", rewardName: "精準羅盤"
+        },
+        {
+            id: "c1_4", x: 5.6, z: 4.8, modelType: "twin_hourglass",
+            name: "雙子星漏斗",
+            desc: "短針看起來幾乎貼到下一個數字了，千萬別被眼睛騙了！",
+            goal: "目標 3：時針位置與視覺鄰近判讀",
+            type: "choice",
+            h1: h4, m1: m4,
+            question: `短針很靠近「${nextH4}」，但還沒超過「${nextH4}」，現在是幾時幾分？`,
+            subHint: "（迷思診斷：短針在兩個數字中間時，要看『剛走過』的數字！）",
+            options: q4Opts,
+            answer: ans4,
+            hint: `提示：再過 ${60 - m4} 分鐘分針走到 12，短針才會真正到 ${nextH4}！現在還在 ${h4} 時的範圍內，是 ${ans4}！`,
+            rewardIcon: "⏳", rewardName: "時光沙漏"
+        },
+        {
+            id: "c1_5", x: 15.2, z: -4.4, modelType: "dial_pedestal",
+            name: "撥針機關台",
+            desc: "機關台上有兩根可以親手轉動的長短針！",
+            goal: "目標 1 & 2：親手撥出指定時刻",
+            type: "dial",
+            initH: 12, initM: 0,
+            targetH: h5, targetM: m5,
+            question: `請轉動長短針，撥出「${fmt(h5, m5)}」！`,
+            subHint: "（紅色短針調幾時、黃色長針調幾分）",
+            hint: `提示：把紅色短針撥到 ${h5}，黃色長針撥到數字 ${m5 / 5}（${m5} 分）！`,
+            rewardIcon: "🔮", rewardName: "時空寶珠"
+        }
+    ];
+
+    // ==================== 山洞 2（5 個關卡） ====================
+
+    // 山洞 2 - 關卡 1：目標 1（直接在鐘面點選「幾分」位置，破除大數字迷思）
+    const targetNum = pick([3, 4, 5, 7, 8, 9, 10]);
+    const targetMins = targetNum * 5;
+    const c2q1H = randInt(1, 11);
+
+    // 山洞 2 - 關卡 2：目標 3（視覺鄰近效應進階：接近整點的精細時刻報讀）
+    const c2h2 = pick([2, 5, 8, 10, 11]);
+    const c2m2 = pick([52, 53, 56, 58]);
+    const c2nextH2 = nextHour(c2h2);
+    const ansC2_2 = fmt(c2h2, c2m2);
+    const c2q2Opts = buildUniqueOptions(
+        ansC2_2,
+        [
+            fmt(c2nextH2, c2m2), // 視覺鄰近效應：誤判為下一個整點
+            fmt(c2nextH2, 11),   // 視覺鄰近＋大數字 11 當分鐘
+            fmt(c2h2, 11)        // 把長針接近 11 直接當 11 分
+        ],
+        [fmt(prevHour(c2h2), c2m2), fmt(c2h2, 50)]
+    );
+
+    // 山洞 2 - 關卡 3：目標 4（點數兩個時刻之間的時間：同整點內，破除「大數字相減」迷思）
+    const c2h3 = randInt(2, 9);
+    const startNum3 = pick([1, 2, 3]);
+    const endNum3 = pick([6, 7, 8, 9]);
+    const c2m3Start = startNum3 * 5;
+    const c2m3End = endNum3 * 5;
+    const bigSteps3 = endNum3 - startNum3;
+    const c2diff3 = bigSteps3 * 5;
+    const ansC2_3 = `經過 ${c2diff3} 分鐘`;
+    const c2q3Opts = buildUniqueOptions(
+        ansC2_3,
+        [
+            `經過 ${bigSteps3} 分鐘`,         // 迷思：走了幾大格就直接寫幾分鐘
+            `經過 ${c2diff3 + 5} 分鐘`,
+            `經過 ${Math.max(5, c2diff3 - 5)} 分鐘`
+        ],
+        ["經過 15 分鐘", "經過 20 分鐘", "經過 25 分鐘", "經過 30 分鐘", "經過 35 分鐘", "經過 40 分鐘"]
+    );
+
+    // 山洞 2 - 關卡 4：目標 4（點數兩個時刻之間的時間：跨整點經過時間）
+    const c2h4Start = pick([5, 6, 7, 8, 9]);
+    const c2m4Start = pick([40, 45, 50]);
+    const c2diff4 = pick([20, 25, 30, 35]);
+    const totalM4 = c2m4Start + c2diff4;
+    const c2h4End = nextHour(c2h4Start);
+    const c2m4End = totalM4 - 60;
+    const ansC2_4 = `經過 ${c2diff4} 分鐘`;
+    const c2q4Opts = buildUniqueOptions(
+        ansC2_4,
+        [
+            `經過 ${Math.abs(c2m4Start - c2m4End)} 分鐘`, // 迷思：直接把兩個分鐘數大減小
+            `經過 ${c2diff4 + 10} 分鐘`,
+            `經過 ${Math.max(10, c2diff4 - 10)} 分鐘`
+        ],
+        ["經過 15 分鐘", "經過 20 分鐘", "經過 25 分鐘", "經過 30 分鐘", "經過 35 分鐘", "經過 40 分鐘"]
+    );
+
+    // 山洞 2 - 關卡 5：目標 2 & 3（電子數字鐘與指針鐘配對撥針：接近整點時刻）
+    const c2h5Target = pick([3, 6, 8, 10]);
+    const c2m5Target = pick([45, 50, 55]);
+
+    const cave2 = [
+        {
+            id: "c2_1", x: -16.2, z: 3.2, modelType: "gear_stele",
+            name: "深淵刻度碑",
+            desc: "石碑上的鐘面缺少分針，需要你直接點出正確刻度！",
+            goal: "目標 1：鐘面雙重刻度意義",
+            type: "click_dial_pos",
+            h1: c2q1H, m1: 0,
+            targetMinute: targetMins,
+            question: `請在鐘面上直接點一下「${targetMins} 分」的位置！`,
+            subHint: "（小心別直接點大數字喔！1 大格＝5 分鐘，5 個一數找找看）",
+            hint: `提示：5 個一數，5、10、15……數到數字 ${targetNum} 才是 ${targetMins} 分喔！`,
+            rewardIcon: "⚡", rewardName: "雷電發條"
+        },
+        {
+            id: "c2_2", x: -7.2, z: -4.8, modelType: "crystal_altar",
+            name: "深藍水晶祭壇",
+            desc: "時針幾乎貼在「" + c2nextH2 + "」上面了，考驗你的火眼金睛！",
+            goal: "目標 3：精準判讀時針正確數值",
+            type: "choice",
+            h1: c2h2, m1: c2m2,
+            question: `短針幾乎貼著「${c2nextH2}」，現在究竟是幾時幾分？`,
+            subHint: "（觀察分針還沒走到 12，所以還沒滿 " + c2nextH2 + " 時整！）",
+            options: c2q2Opts,
+            answer: ansC2_2,
+            hint: `提示：分針指在 ${c2m2} 分，還沒走到 12（60 分），所以短針只是「快到 ${c2nextH2}」，現在還是 ${ansC2_2}！`,
+            rewardIcon: "🔷", rewardName: "深海晶石"
+        },
+        {
+            id: "c2_3", x: -2.2, z: 4.5, modelType: "twin_hourglass",
+            name: "雙生時光柱",
+            desc: "兩座沙漏記錄著分針走過的格數，點數看看經過幾分鐘！",
+            goal: "目標 4：觀察鐘面點數經過時間",
+            type: "choice",
+            dualClock: true,
+            h1: c2h3, m1: c2m3Start,
+            h2: c2h3, m2: c2m3End,
+            question: "從「開始時刻」到「後來時刻」，一共經過了幾分鐘？",
+            subHint: "（數一數分針走了幾大格，1 大格是 5 分鐘喔！）",
+            options: c2q3Opts,
+            answer: ansC2_3,
+            hint: `提示：分針從數字 ${startNum3} 走到數字 ${endNum3}，走了 ${bigSteps3} 大格，不是 ${bigSteps3} 分鐘，而是 5 × ${bigSteps3} ＝ ${c2diff3} 分鐘！`,
+            rewardIcon: "🕯️", rewardName: "不滅提燈"
+        },
+        {
+            id: "c2_4", x: 7.8, z: -2.2, modelType: "crystal_chest",
+            name: "跨時水晶箱",
+            desc: "分針跨過了 12 的整點位置，分段點數看看經過幾分鐘！",
+            goal: "目標 4：跨整點時間點數",
+            type: "choice",
+            dualClock: true,
+            h1: c2h4Start, m1: c2m4Start,
+            h2: c2h4End, m2: c2m4End,
+            question: "從「開始時刻」跨過整點到「後來時刻」，經過了幾分鐘？",
+            subHint: "（可以先算到 12 是幾分鐘，再加上後來走的分鐘數）",
+            options: c2q4Opts,
+            answer: ansC2_4,
+            hint: `提示：從 ${c2m4Start} 分走到整點（12）經過 ${60 - c2m4Start} 分鐘，再往後走 ${c2m4End} 分鐘，合起來是 ${c2diff4} 分鐘！`,
+            rewardIcon: "🛡️", rewardName: "時光徽章"
+        },
+        {
+            id: "c2_5", x: 14.2, z: 3.8, modelType: "dial_pedestal",
+            name: "終極發條台",
+            desc: "山洞最深處的總控台，需要親手拖動鐘面指針來對準密碼！",
+            goal: "目標 2 & 3：直接拖動鐘面指針",
+            type: "drag_dial",
+            initH: 12, initM: 0,
+            targetH: c2h5Target, targetM: c2m5Target,
+            question: `請在鐘面上直接拖動「時針」與「分針」，撥出【 ${fmtDigital(c2h5Target, c2m5Target)} 】！`,
+            subHint: `（按住紅色短針或黃色長針直接旋轉拖動；${c2h5Target} 時 ${c2m5Target} 分時短針會靠近 ${nextHour(c2h5Target)} 喔！）`,
+            hint: `提示：${fmtDigital(c2h5Target, c2m5Target)} 就是 ${fmt(c2h5Target, c2m5Target)}，把短針拖到 ${c2h5Target}、長針拖到數字 ${c2m5Target / 5}（${c2m5Target} 分）！`,
+            rewardIcon: "👑", rewardName: "時光王冠"
+        }
+    ];
+
+    return [cave1, cave2];
+}
+
+function generateDistinctCavesData() {
+    let candidate = generateCavesData();
+    let sig = candidate.flat().map(q => `${q.type}_${q.h1}_${q.m1}_${q.targetH || ""}_${q.targetM || ""}_${q.targetMinute || ""}`).join("|");
+    let guard = 0;
+    while (sig === lastGeneratedSignature && guard < 12) {
+        candidate = generateCavesData();
+        sig = candidate.flat().map(q => `${q.type}_${q.h1}_${q.m1}_${q.targetH || ""}_${q.targetM || ""}_${q.targetMinute || ""}`).join("|");
+        guard++;
+    }
+    lastGeneratedSignature = sig;
+    return candidate;
+}
+
+let CAVES_DATA = generateDistinctCavesData();
+
+// 雙山洞各自不同的不規則障礙物與趣味擺設配置
+const CAVE_DECOR_SETS = {
+    1: [
+        { x: -13.5, z: -0.6, r: 1.05, type: "candle_table", name: "點著蠟燭的石圓桌", desc: "只是一張石頭圓桌，上面放著一本舊書和正在燃燒的小蠟燭。" },
+        { x: -12.0, z: 0.7, r: 0.45, type: "stool", name: "小石凳", desc: "只是一張圓圓的小石椅，坐起來冰冰涼涼的。" },
+        { x: 2.2, z: -3.2, r: 0.9, type: "barrel_crate", name: "鐵箍木桶與木箱", desc: "疊在一起的舊木箱和雙鐵箍木桶，裡面空空的沒有機關。" },
+        { x: -4.2, z: 4.5, r: 0.85, type: "white_crystal_pedestal", name: "白晶簇石座", desc: "石座上長滿了半透明的白色結晶，但看起來沒有開關。" },
+        { x: 10.5, z: 4.2, r: 1.05, type: "candle_table", name: "洞穴石桌", desc: "只是一張桌子，上面滴滿了白色的蠟油。" },
+        { x: -5.5, z: -3.8, r: 1.15, type: "puddle", name: "洞穴小水灘", desc: "地上有一灘冰涼的洞穴積水，水面倒映著微光。" },
+        { x: 5.2, z: 0.4, r: 1.25, type: "puddle", name: "洞穴小水灘", desc: "滴答！踩過了一灘清涼的水窪。" },
+        { x: -18.2, z: 4.2, r: 0.95, type: "boulder_cluster", silent: true },
+        { x: -7.2, z: -0.5, r: 1.05, type: "boulder_cluster", silent: true },
+        { x: 4.2, z: -5.6, r: 0.95, type: "boulder_cluster", silent: true },
+        { x: 11.8, z: -5.2, r: 0.9, type: "barrel_crate", silent: true },
+        { x: 12.8, z: 1.2, r: 1.15, type: "puddle", silent: true }
+    ],
+    2: [
+        { x: -13.2, z: -3.2, r: 0.9, type: "barrel_crate", name: "深淵木桶堆", desc: "潮濕的木桶堆在角落，裡面只有幾顆小石頭。" },
+        { x: -9.8, z: 3.4, r: 1.05, type: "candle_table", name: "古老研究石桌", desc: "只是一張石桌，上面的蠟燭已經快燒完了。" },
+        { x: -0.5, z: -3.6, r: 0.85, type: "white_crystal_pedestal", name: "發光白晶簇", desc: "好漂亮的白色水晶，但不是時間機關。" },
+        { x: 4.2, z: 3.2, r: 0.45, type: "stool", name: "苔蘚小石凳", desc: "長了一點青苔的小石凳，沒有機關。" },
+        { x: 11.4, z: -4.2, r: 1.05, type: "candle_table", name: "岩壁邊石桌", desc: "只是一張普通的石頭桌子。" },
+        { x: -11.5, z: -0.2, r: 1.2, type: "puddle", name: "深洞冷泉水灘", desc: "好冰的洞穴積水！" },
+        { x: 3.6, z: -0.4, r: 1.3, type: "puddle", name: "反光積水灘", desc: "水窪倒映著洞頂的鐘乳石。" },
+        { x: -17.5, z: -4.0, r: 1.0, type: "boulder_cluster", silent: true },
+        { x: -4.8, z: 0.4, r: 1.0, type: "boulder_cluster", silent: true },
+        { x: 9.6, z: 2.2, r: 0.95, type: "barrel_crate", silent: true },
+        { x: 15.8, z: -2.8, r: 0.9, type: "white_crystal_pedestal", silent: true }
+    ]
+};
+
+/**
+ * ============================================================================
+ * 3. 遊戲全域狀態管理
+ * ============================================================================
+ */
+const GameState = {
+    phase: "START", // START, VORTEX, PLAYING, PUZZLE, TRANSITION, END
+    cave: 1,
+    solvedIds: new Set(),
+    hasKey: false,
+    doorOpen: false,
+    timeLeft: 180,
+    cave1Elapsed: 0,
+    cave2Elapsed: 0,
+    wrongCount: 0,
+    timerInterval: null,
+    activePuzzle: null,
+    nearbyInteractable: null,
+    dialH: 12,
+    dialM: 0,
+    heroMood: "idle", // idle, walk, splash, happy, thinking, celebrate
+    moodTimer: 0,
+    speechText: "",
+    speechTimer: 0,
+    chatterCooldown: 2.5,
+    bumpCooldown: 0,
+    lastPuddleIdx: -1,
+    student: {
+        className: "",
+        seatNumber: "",
+        studentName: ""
+    }
+};
+
+// 雙山洞各自擁有獨特的不規則天然洞穴外牆形狀（回傳該 X 座標下的南北 Z 邊界）
+function getCaveBoundsAtX(x, caveNum = GameState.cave) {
+    if (caveNum === 2) {
+        const northZ = -8.2 + Math.cos(x * 0.31 - 0.4) * 1.85 + Math.sin(x * 0.58) * 0.75;
+        const southZ = 8.2 + Math.sin(x * 0.28 + 0.6) * 1.75 + Math.cos(x * 0.51) * 0.65;
+        return { minZ: northZ, maxZ: southZ };
+    }
+    const northZ = -8.6 + Math.sin(x * 0.26 + 0.5) * 1.55 + Math.cos(x * 0.52) * 0.65;
+    const southZ = 8.4 + Math.cos(x * 0.24 - 0.3) * 1.45 + Math.sin(x * 0.48) * 0.55;
+    return { minZ: northZ, maxZ: southZ };
+}
+
+/**
+ * ============================================================================
+ * 4. 3D 齒輪奇幻山洞與物理場景引擎 (Three.js)
+ * ============================================================================
+ */
+const Scene3D = {
+    scene: null,
+    camera: null,
+    renderer: null,
+    caveEnvGroup: null,
+    playerGroup: null,
+    playerParts: null,
+    faceCanvas: null,
+    faceTexture: null,
+    currentDrawnMood: "",
+    playerLanternLight: null,
+    leftDoorGroup: null,
+    rightDoorGroup: null,
+    doorLight: null,
+    keyPickupGroup: null,
+    keyPos: { x: 1.5, z: 0 },
+    propMeshes: {},
+    wallGears: [],
+    torchFlames: [],
+    waterDrops: [],
+    waterRipples: [],
+    colliders: [],
+    interactables: [],
+    playerPos: { x: -19.5, z: 0 },
+    targetPos: null,
+    keys: { up: false, down: false, left: false, right: false },
+    camOrbit: { isDragging: false, prevX: 0, prevY: 0, yaw: 0, pitch: 0.42 },
+    clock: new THREE.Clock(),
+
+    // 程序化生成自然凌亂的山洞碎石地板紋理（非整齊網格）
+    // 依據不規則天然洞穴輪廓建立多邊形地板
+    createStoneFloorTextures() {
+        const size = 512;
+        const diffCanvas = document.createElement("canvas");
+        diffCanvas.width = size;
+        diffCanvas.height = size;
+        const ctx = diffCanvas.getContext("2d");
+
+        const bumpCanvas = document.createElement("canvas");
+        bumpCanvas.width = size;
+        bumpCanvas.height = size;
+        const bCtx = bumpCanvas.getContext("2d");
+
+        // 深沉潮濕的洞穴泥岩底色
+        ctx.fillStyle = "#191526";
+        ctx.fillRect(0, 0, size, size);
+        bCtx.fillStyle = "#121212";
+        bCtx.fillRect(0, 0, size, size);
+
+        // 散布深淺不一的岩石肌理斑塊與小碎石
+        for (let i = 0; i < 650; i++) {
+            const gx = Math.random() * size;
+            const gy = Math.random() * size;
+            const gr = 1.5 + Math.random() * 4.5;
+            ctx.fillStyle = i % 3 === 0 ? "#241F35" : (i % 3 === 1 ? "#2E2842" : "#13101D");
+            ctx.beginPath();
+            ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 天然洞穴凹凸岩板與碎石紋路（環繞無接縫）
+        const stoneColors = ["#37314A", "#413A57", "#2D273D", "#4A4263", "#322C43"];
+        const drawNaturalRockPatch = (targetCtx, isBump, cx, cy, rx, ry, rot, col) => {
+            targetCtx.save();
+            targetCtx.translate(cx, cy);
+            targetCtx.rotate(rot);
+            targetCtx.beginPath();
+            const pts = 8;
+            for (let p = 0; p < pts; p++) {
+                const ang = (p / pts) * Math.PI * 2;
+                const jitter = 0.72 + ((p * 43) % 11) * 0.048;
+                const px = Math.cos(ang) * rx * jitter;
+                const py = Math.sin(ang) * ry * jitter;
+                if (p === 0) targetCtx.moveTo(px, py);
+                else targetCtx.lineTo(px, py);
+            }
+            targetCtx.closePath();
+
+            if (isBump) {
+                targetCtx.fillStyle = "#D8D8D8";
+                targetCtx.fill();
+                targetCtx.lineWidth = 3.5;
+                targetCtx.strokeStyle = "#1A1A1A";
+                targetCtx.stroke();
+            } else {
+                targetCtx.fillStyle = col;
+                targetCtx.fill();
+                targetCtx.lineWidth = 2.5;
+                targetCtx.strokeStyle = "#120F1C";
+                targetCtx.stroke();
+                targetCtx.fillStyle = "rgba(255, 255, 255, 0.05)";
+                targetCtx.fill();
+            }
+            targetCtx.restore();
+        };
+
+        for (let i = 0; i < 150; i++) {
+            const cx = Math.random() * size;
+            const cy = Math.random() * size;
+            const rx = 14 + Math.random() * 28;
+            const ry = 11 + Math.random() * 22;
+            const rot = Math.random() * Math.PI * 2;
+            const col = stoneColors[i % stoneColors.length];
+
+            for (let ox = -size; ox <= size; ox += size) {
+                for (let oy = -size; oy <= size; oy += size) {
+                    if (cx + ox > -60 && cx + ox < size + 60 && cy + oy > -60 && cy + oy < size + 60) {
+                        drawNaturalRockPatch(ctx, false, cx + ox, cy + oy, rx, ry, rot, col);
+                        drawNaturalRockPatch(bCtx, true, cx + ox, cy + oy, rx, ry, rot, col);
+                    }
+                }
+            }
+        }
+
+        const diffTex = new THREE.CanvasTexture(diffCanvas);
+        diffTex.wrapS = THREE.RepeatWrapping;
+        diffTex.wrapT = THREE.RepeatWrapping;
+        diffTex.repeat.set(11, 5);
+
+        const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+        bumpTex.wrapS = THREE.RepeatWrapping;
+        bumpTex.wrapT = THREE.RepeatWrapping;
+        bumpTex.repeat.set(11, 5);
+
+        return { diffTex, bumpTex };
+    },
+
+    // 程序化生成木桶木紋貼圖
+    createWoodTexture() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#5C3A21";
+        ctx.fillRect(0, 0, 128, 128);
+        for (let y = 0; y < 128; y += 8) {
+            ctx.fillStyle = y % 16 === 0 ? "#472B16" : "#6B4427";
+            ctx.fillRect(0, y, 128, 4);
+        }
+        return new THREE.CanvasTexture(canvas);
+    },
+
+    init() {
+        const container = document.getElementById("three-mount");
+        const w = container.clientWidth || 960;
+        const h = container.clientHeight || 600;
+
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x161224);
+        this.scene.fog = new THREE.FogExp2(0x161224, 0.025);
+
+        // 近距離跟隨相機，讓超大迷宮山洞充滿探索未知感
+        this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+        this.camera.position.set(-19.5, 6.4, 8.6);
+        this.camera.lookAt(-19.5, 0.8, 0);
+
+        this.renderer = new THREE.WebGLRenderer({ antialias: true });
+        this.renderer.setSize(w, h);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.innerHTML = "";
+        container.appendChild(this.renderer.domElement);
+
+        this.setupLights();
+        this.buildStaticCave();
+        this.buildPlayer();
+        this.bindCameraControls(container);
+
+        window.addEventListener("resize", () => this.onResize());
+    },
+
+    bindCameraControls(container) {
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+        let downX = 0, downY = 0;
+
+        container.addEventListener("pointerdown", e => {
+            this.camOrbit.isDragging = true;
+            this.camOrbit.prevX = e.clientX;
+            this.camOrbit.prevY = e.clientY;
+            downX = e.clientX;
+            downY = e.clientY;
+        });
+
+        window.addEventListener("pointermove", e => {
+            if (!this.camOrbit.isDragging) return;
+            const dx = e.clientX - this.camOrbit.prevX;
+            const dy = e.clientY - this.camOrbit.prevY;
+            this.camOrbit.prevX = e.clientX;
+            this.camOrbit.prevY = e.clientY;
+            // 水平左右拖動旋轉視角；俯角上限鎖定在 0.62 確保鏡頭永遠維持在山洞岩頂內部俯視
+            this.camOrbit.yaw = Math.max(-1.25, Math.min(1.25, this.camOrbit.yaw - dx * 0.0065));
+            this.camOrbit.pitch = Math.max(-0.22, Math.min(0.62, this.camOrbit.pitch + dy * 0.0055));
+        });
+
+        window.addEventListener("pointerup", e => {
+            this.camOrbit.isDragging = false;
+            if (GameState.phase !== "PLAYING") return;
+            if (Math.hypot(e.clientX - downX, e.clientY - downY) < 6) {
+                const rect = container.getBoundingClientRect();
+                mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+                raycaster.setFromCamera(mouse, this.camera);
+                const hitPoint = new THREE.Vector3();
+                if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) {
+                    const clampedX = Math.max(-21.2, Math.min(21.2, hitPoint.x));
+                    const bounds = getCaveBoundsAtX(clampedX);
+                    this.targetPos = {
+                        x: clampedX,
+                        z: Math.max(bounds.minZ + 0.8, Math.min(bounds.maxZ - 0.8, hitPoint.z))
+                    };
+                }
+            }
+        });
+    },
+
+    setupLights() {
+        const ambient = new THREE.AmbientLight(0x524970, 0.85);
+        this.scene.add(ambient);
+
+        const hemi = new THREE.HemisphereLight(0x766BA3, 0x1E182E, 0.65);
+        this.scene.add(hemi);
+
+        const dirLight = new THREE.DirectionalLight(0xB8AEFF, 0.55);
+        dirLight.position.set(0, 16, 10);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        this.scene.add(dirLight);
+    },
+
+    createWallGear(radius, teeth, thickness, colorHex) {
+        const group = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({
+            color: colorHex,
+            roughness: 0.38,
+            metalness: 0.72
+        });
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, thickness, 20), mat);
+        rim.rotation.x = Math.PI / 2;
+        group.add(rim);
+
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.35, radius * 0.35, thickness * 1.3, 12), mat);
+        hub.rotation.x = Math.PI / 2;
+        group.add(hub);
+
+        for (let i = 0; i < teeth; i++) {
+            const ang = (i / teeth) * Math.PI * 2;
+            const tooth = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.24, radius * 0.26, thickness * 0.9), mat);
+            tooth.position.set(Math.cos(ang) * (radius + radius * 0.08), Math.sin(ang) * (radius + radius * 0.08), 0);
+            tooth.rotation.z = ang;
+            group.add(tooth);
+        }
+        return group;
+    },
+
+    buildStaticCave(caveNum = 1) {
+        if (this.caveEnvGroup) {
+            this.scene.remove(this.caveEnvGroup);
+        }
+        this.caveEnvGroup = new THREE.Group();
+        this.wallGears = [];
+        this.torchFlames = [];
+        this.waterDrops = [];
+
+        const { diffTex, bumpTex } = this.createStoneFloorTextures();
+
+        // 依據該山洞專屬的不規則洞穴外輪廓建立多邊形地板
+        const floorShape = new THREE.Shape();
+        const stepX = 1.5;
+        floorShape.moveTo(-23.5, -getCaveBoundsAtX(-23.5, caveNum).minZ);
+        for (let x = -23.5; x <= 23.5; x += stepX) {
+            floorShape.lineTo(x, -getCaveBoundsAtX(x, caveNum).minZ);
+        }
+        for (let x = 23.5; x >= -23.5; x -= stepX) {
+            floorShape.lineTo(x, -getCaveBoundsAtX(x, caveNum).maxZ);
+        }
+        floorShape.closePath();
+
+        const floorGeo = new THREE.ShapeGeometry(floorShape);
+        const uvAttr = floorGeo.attributes.uv;
+        for (let i = 0; i < uvAttr.count; i++) {
+            uvAttr.setXY(i, uvAttr.getX(i) * 0.08, uvAttr.getY(i) * 0.08);
+        }
+
+        const floorMat = new THREE.MeshStandardMaterial({
+            map: diffTex,
+            bumpMap: bumpTex,
+            bumpScale: 0.22,
+            roughness: 0.92,
+            metalness: 0.05
+        });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        this.caveEnvGroup.add(floor);
+
+        // 真實地下山洞岩石穹頂與高低起伏洞壁（仰視時能看到完整岩石洞頂與鐘乳石）
+        const rockMat = new THREE.MeshStandardMaterial({
+            color: caveNum === 2 ? 0x2A2945 : 0x342D47,
+            roughness: 0.94,
+            flatShading: true
+        });
+        const ceilingRockMat = new THREE.MeshStandardMaterial({
+            color: 0x262036,
+            roughness: 0.96,
+            flatShading: true
+        });
+
+        const ceilingArch = new THREE.Mesh(
+            new THREE.CylinderGeometry(13.5, 13.5, 52, 16, 1, true, 0, Math.PI),
+            ceilingRockMat
+        );
+        ceilingArch.rotation.z = Math.PI / 2;
+        ceilingArch.rotation.y = Math.PI / 2;
+        ceilingArch.position.set(0, 4.2, 0);
+        ceilingArch.material.side = THREE.BackSide;
+        this.caveEnvGroup.add(ceilingArch);
+
+        for (let cx = -22; cx <= 22; cx += 3.2) {
+            for (let cz = -7; cz <= 7; cz += 3.5) {
+                const distFromCenter = Math.abs(cz) / 8.5;
+                const roofY = 9.0 - distFromCenter * 2.6 + Math.sin(cx * 0.7 + cz + caveNum) * 0.45;
+                const roofRock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1, 0), ceilingRockMat);
+                roofRock.position.set(cx, roofY, cz);
+                roofRock.scale.set(1.4, 0.65, 1.3);
+                this.caveEnvGroup.add(roofRock);
+            }
+        }
+
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(52, 12, 2.5), rockMat);
+        backWall.position.set(0, 5.5, -11.5);
+        backWall.receiveShadow = true;
+        this.caveEnvGroup.add(backWall);
+
+        for (let x = -23; x <= 23; x += 1.45) {
+            const bounds = getCaveBoundsAtX(x, caveNum);
+            const hN = 5.4 + Math.abs(Math.sin(x * 0.7 + caveNum)) * 4.8;
+            const wN = 1.65 + Math.abs(Math.cos(x * 0.5)) * 1.4;
+            const rockN = new THREE.Mesh(new THREE.DodecahedronGeometry(wN, 0), rockMat);
+            rockN.position.set(x, hN * 0.52, bounds.minZ - 0.6);
+            rockN.scale.set(1.15, hN / wN, 0.95);
+            rockN.castShadow = true;
+            rockN.receiveShadow = true;
+            this.caveEnvGroup.add(rockN);
+
+            if (Math.abs(x) < 22) {
+                const rockS = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), rockMat);
+                rockS.position.set(x, 0.45, bounds.maxZ + 0.55);
+                rockS.scale.set(1.3, 0.65, 1.0);
+                rockS.receiveShadow = true;
+                this.caveEnvGroup.add(rockS);
+            }
+        }
+
+        // 左端洞穴閉合岩壁；右端保留中央 Z [-2.3 ~ 2.3] 門口通道，讓山洞出口大門清晰可見！
+        [-23.6, 23.6].forEach(sideX => {
+            for (let z = -9.5; z <= 9.5; z += 2.2) {
+                if (sideX > 0 && Math.abs(z) < 2.4) continue;
+                const sideRock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1, 0), rockMat);
+                sideRock.position.set(sideX, 3.2, z);
+                sideRock.scale.set(1.1, 3.2, 1.25);
+                this.caveEnvGroup.add(sideRock);
+            }
+        });
+
+        // 青銅蒸氣管道
+        const pipeMat = new THREE.MeshStandardMaterial({ color: 0x7A5C3E, roughness: 0.45, metalness: 0.65 });
+        const pipeH1 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 44, 12), pipeMat);
+        pipeH1.rotation.z = Math.PI / 2;
+        pipeH1.position.set(0, 6.2, -9.8);
+        this.caveEnvGroup.add(pipeH1);
+
+        [-18, -9, 0, 9, 17].forEach(px => {
+            const pipeV = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 6.4, 12), pipeMat);
+            pipeV.position.set(px, 3.1, -9.8);
+            this.caveEnvGroup.add(pipeV);
+        });
+
+        // 壁掛旋轉大齒輪
+        const gearConfigs = [
+            { x: -17.5, y: 4.5, r: 1.05, t: 12, spd: 0.7 },
+            { x: -15.8, y: 3.3, r: 0.68, t: 8, spd: -1.1 },
+            { x: -3.5, y: 4.8, r: 1.15, t: 14, spd: 0.6 },
+            { x: 7.5, y: 4.4, r: 0.95, t: 10, spd: -0.8 },
+            { x: 16.5, y: 4.8, r: 1.1, t: 12, spd: 0.75 }
+        ];
+        gearConfigs.forEach(gc => {
+            const g = this.createWallGear(gc.r, gc.t, 0.22, 0xC99846);
+            g.position.set(gc.x, gc.y, -9.6);
+            this.caveEnvGroup.add(g);
+            this.wallGears.push({ mesh: g, speed: gc.spd });
+        });
+
+        // 壁掛火把與琥珀金水晶
+        [-19.5, -11.5, -2.5, 5.5, 13.5, 20.0].forEach(tx => {
+            const bounds = getCaveBoundsAtX(tx, caveNum);
+            const wallZ = bounds.minZ + 0.15;
+            const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.05, 0.7, 8), pipeMat);
+            holder.position.set(tx, 3.1, wallZ);
+            holder.rotation.x = 0.25;
+            this.caveEnvGroup.add(holder);
+
+            const flameMat = new THREE.MeshBasicMaterial({ color: 0xFFB703 });
+            const flame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.45, 8), flameMat);
+            flame.position.set(tx, 3.6, wallZ + 0.1);
+            this.caveEnvGroup.add(flame);
+            this.torchFlames.push(flame);
+
+            const torchLight = new THREE.PointLight(0xFF9E00, 0.85, 8.5);
+            torchLight.position.set(tx, 3.7, wallZ + 0.8);
+            this.caveEnvGroup.add(torchLight);
+        });
+
+        const goldCrystalMat = new THREE.MeshStandardMaterial({
+            color: caveNum === 2 ? 0x4DEEEA : 0xFFD166,
+            emissive: caveNum === 2 ? 0x0284C7 : 0xFF9F1C,
+            emissiveIntensity: 0.55,
+            roughness: 0.2
+        });
+        [
+            { x: -18.5, z: -7.2, s: 1.0 },
+            { x: -6.5, z: -7.1, s: 0.9 },
+            { x: 3.5, z: -7.2, s: 1.1 },
+            { x: 14.5, z: -7.1, s: 1.0 }
+        ].forEach(c => {
+            const cg = new THREE.Group();
+            for (let k = 0; k < 3; k++) {
+                const shard = new THREE.Mesh(new THREE.ConeGeometry(0.24 * c.s, (0.95 + k * 0.25) * c.s, 5), goldCrystalMat);
+                shard.position.set((k - 1) * 0.24, 0.45 * c.s, (k % 2) * 0.14);
+                shard.rotation.z = (k - 1) * 0.22;
+                cg.add(shard);
+            }
+            cg.position.set(c.x, 0, c.z);
+            this.caveEnvGroup.add(cg);
+        });
+
+        // 鐘乳石與滴水物理
+        const stalMat = new THREE.MeshStandardMaterial({ color: 0x4E4668, roughness: 0.8, flatShading: true });
+        const dropMat = new THREE.MeshPhysicalMaterial({
+            color: 0x90E0EF,
+            emissive: 0x4DEEEA,
+            emissiveIntensity: 0.4,
+            roughness: 0.1,
+            transparent: true,
+            opacity: 0.88
+        });
+
+        [-16.5, -10.2, -4.0, 2.5, 8.8, 15.2].forEach((sx, i) => {
+            const sz = (i % 2 === 0) ? -2.2 : 2.2;
+            const len = 1.6 + (i % 3) * 0.4;
+            const stal = new THREE.Mesh(new THREE.ConeGeometry(0.32, len, 7), stalMat);
+            stal.position.set(sx, 8.5 - len / 2, sz);
+            stal.rotation.x = Math.PI;
+            this.caveEnvGroup.add(stal);
+
+            const drop = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), dropMat);
+            const tipY = 8.5 - len;
+            drop.position.set(sx, tipY, sz);
+            this.caveEnvGroup.add(drop);
+            this.waterDrops.push({
+                mesh: drop,
+                x: sx,
+                z: sz,
+                tipY: tipY,
+                y: tipY,
+                vy: 0,
+                waitTimer: i * 0.65,
+                scale: 0.2
+            });
+        });
+
+        // 山洞中央待召喚的「3D 黃金逃脫鑰匙」（解完 5 關才顯現）
+        this.keyPickupGroup = new THREE.Group();
+        const keyGoldMat = new THREE.MeshStandardMaterial({
+            color: 0xFFE74C,
+            emissive: 0xF59E0B,
+            emissiveIntensity: 0.75,
+            metalness: 0.85,
+            roughness: 0.15
+        });
+        const keyRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.07, 10, 20), keyGoldMat);
+        keyRing.position.y = 0.45;
+        const keyShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.65, 10), keyGoldMat);
+        keyShaft.position.y = -0.05;
+        const keyTooth1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.06), keyGoldMat);
+        keyTooth1.position.set(0.11, -0.22, 0);
+        const keyTooth2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 0.06), keyGoldMat);
+        keyTooth2.position.set(0.09, -0.34, 0);
+        const keyGlowLight = new THREE.PointLight(0xFFE74C, 1.5, 6);
+        this.keyPickupGroup.add(keyRing, keyShaft, keyTooth1, keyTooth2, keyGlowLight);
+        this.keyPickupGroup.visible = false;
+        this.caveEnvGroup.add(this.keyPickupGroup);
+
+        // 右側醒目齒輪拱形石門（山洞出口大門）
+        const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0x6D638A, roughness: 0.65 });
+        const doorIronMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72, roughness: 0.35 });
+        const doorGroup = new THREE.Group();
+        doorGroup.position.set(21.6, 0, 0);
+
+        const postL = new THREE.Mesh(new THREE.BoxGeometry(0.95, 4.0, 0.85), doorFrameMat);
+        postL.position.set(0, 2.0, -1.65);
+        const postR = new THREE.Mesh(new THREE.BoxGeometry(0.95, 4.0, 0.85), doorFrameMat);
+        postR.position.set(0, 2.0, 1.65);
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 4.2), doorFrameMat);
+        lintel.position.set(0, 4.1, 0);
+        doorGroup.add(postL, postR, lintel);
+
+        // 門楣頂端發光時鐘徽記，讓玩家遠遠就能認出大門位置
+        const doorEmblem = this.createWallGear(0.45, 10, 0.16, 0xFFE74C);
+        doorEmblem.rotation.y = Math.PI / 2;
+        doorEmblem.position.set(-0.56, 4.1, 0);
+        doorGroup.add(doorEmblem);
+
+        // 門後神秘傳送光幕
+        const portalBack = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.6, 3.6),
+            new THREE.MeshBasicMaterial({ color: 0x1E293B, side: THREE.DoubleSide })
+        );
+        portalBack.rotation.y = Math.PI / 2;
+        portalBack.position.set(0.35, 1.8, 0);
+        doorGroup.add(portalBack);
+
+        this.leftDoorGroup = new THREE.Group();
+        this.leftDoorGroup.position.set(0, 0, -1.25);
+        const leftPanel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.6, 1.22), doorIronMat);
+        leftPanel.position.set(0, 1.8, 0.61);
+        const leftGear = this.createWallGear(0.38, 8, 0.12, 0xC99846);
+        leftGear.rotation.y = Math.PI / 2;
+        leftGear.position.set(-0.2, 1.85, 0.62);
+        this.leftDoorGroup.add(leftPanel, leftGear);
+        doorGroup.add(this.leftDoorGroup);
+
+        this.rightDoorGroup = new THREE.Group();
+        this.rightDoorGroup.position.set(0, 0, 1.25);
+        const rightPanel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.6, 1.22), doorIronMat);
+        rightPanel.position.set(0, 1.8, -0.61);
+        const rightGear = this.createWallGear(0.38, 8, 0.12, 0xC99846);
+        rightGear.rotation.y = Math.PI / 2;
+        rightGear.position.set(-0.2, 1.85, -0.62);
+        this.rightDoorGroup.add(rightPanel, rightGear);
+        doorGroup.add(this.rightDoorGroup);
+
+        this.doorLight = new THREE.PointLight(0xFF5964, 1.6, 8.5);
+        this.doorLight.position.set(-1.4, 2.5, 0);
+        doorGroup.add(this.doorLight);
+
+        this.caveEnvGroup.add(doorGroup);
+        this.scene.add(this.caveEnvGroup);
+    },
+
+    // 更新 3D 主角「滴答」的動態臉部表情貼圖（附圖 6 種神情：平常/走路、踩水唉唷、拿到鑰匙開心、思考解謎、過關大笑歡呼）
+    updateHeroFaceTexture(mood) {
+        if (!this.faceCanvas) {
+            this.faceCanvas = document.createElement("canvas");
+            this.faceCanvas.width = 256;
+            this.faceCanvas.height = 256;
+            this.faceTexture = new THREE.CanvasTexture(this.faceCanvas);
+        }
+        if (this.currentDrawnMood === mood) return;
+        this.currentDrawnMood = mood;
+
+        const ctx = this.faceCanvas.getContext("2d");
+        ctx.clearRect(0, 0, 256, 256);
+
+        ctx.fillStyle = "#FFE4C8";
+        ctx.fillRect(0, 0, 256, 256);
+
+        if (mood === "splash") {
+            const blueGrad = ctx.createLinearGradient(0, 35, 0, 155);
+            blueGrad.addColorStop(0, "rgba(100, 116, 139, 0.72)");
+            blueGrad.addColorStop(1, "rgba(255, 228, 200, 0)");
+            ctx.fillStyle = blueGrad;
+            ctx.fillRect(0, 0, 256, 256);
+        }
+
+        // 可愛棕色前額瀏海與兩側髮鬢
+        ctx.fillStyle = "#5A3821";
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(256, 0);
+        ctx.lineTo(256, 148);
+        ctx.lineTo(205, 138);
+        ctx.lineTo(192, 96);
+        ctx.quadraticCurveTo(165, 82, 142, 108);
+        ctx.quadraticCurveTo(128, 86, 112, 106);
+        ctx.quadraticCurveTo(86, 82, 64, 98);
+        ctx.lineTo(52, 138);
+        ctx.lineTo(0, 148);
+        ctx.closePath();
+        ctx.fill();
+
+        if (mood === "splash") {
+            // 3. 踩到水灘（Splash）：圈圈眼 + 冷汗滴 + 驚訝大叫嘴
+            [96, 160].forEach(ex => {
+                ctx.fillStyle = "#FFFFFF";
+                ctx.beginPath();
+                ctx.arc(ex, 134, 15, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = "#120E1D";
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(ex, 134, 8, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = "#120E1D";
+                ctx.beginPath();
+                ctx.arc(ex, 134, 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.fillStyle = "#38BDF8";
+            ctx.beginPath();
+            ctx.arc(188, 114, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#BE123C";
+            ctx.beginPath();
+            ctx.ellipse(128, 168, 15, 11, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "#120E1D";
+            ctx.stroke();
+        } else if (mood === "happy") {
+            // 4. 拿到鑰匙（Got the Key）：彎彎笑眼 ^ ^ + 粉紅腮紅 + 開心貓嘴
+            ctx.strokeStyle = "#120E1D";
+            ctx.lineWidth = 5;
+            ctx.lineCap = "round";
+            [96, 160].forEach(ex => {
+                ctx.beginPath();
+                ctx.arc(ex, 138, 12, Math.PI * 1.15, Math.PI * 1.85);
+                ctx.stroke();
+            });
+
+            ctx.fillStyle = "rgba(255, 89, 100, 0.52)";
+            ctx.beginPath();
+            ctx.ellipse(80, 152, 12, 6.5, 0, 0, Math.PI * 2);
+            ctx.ellipse(176, 152, 12, 6.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "#120E1D";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(121, 160, 7, 0, Math.PI);
+            ctx.arc(135, 160, 7, 0, Math.PI);
+            ctx.stroke();
+        } else if (mood === "celebrate") {
+            // 6. 成功脫逃（Escape Success）：超開心 > < 瞇眼 + 張大嘴歡呼大笑
+            ctx.strokeStyle = "#120E1D";
+            ctx.lineWidth = 5.5;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            ctx.beginPath();
+            ctx.moveTo(84, 126);
+            ctx.lineTo(106, 136);
+            ctx.lineTo(84, 146);
+            ctx.moveTo(172, 126);
+            ctx.lineTo(150, 136);
+            ctx.lineTo(172, 146);
+            ctx.stroke();
+
+            ctx.fillStyle = "rgba(255, 89, 100, 0.58)";
+            ctx.beginPath();
+            ctx.ellipse(78, 154, 12, 6.5, 0, 0, Math.PI * 2);
+            ctx.ellipse(178, 154, 12, 6.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#FF5964";
+            ctx.beginPath();
+            ctx.arc(128, 156, 16, 0, Math.PI);
+            ctx.closePath();
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "#120E1D";
+            ctx.stroke();
+        } else if (mood === "thinking") {
+            // 5. 思考解謎（Thinking）：一高一低眉毛 + 往右上看圓眼 + 思考小嘴
+            ctx.strokeStyle = "#3B2314";
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(84, 118);
+            ctx.lineTo(106, 121);
+            ctx.moveTo(150, 114);
+            ctx.quadraticCurveTo(160, 108, 172, 114);
+            ctx.stroke();
+
+            [98, 158].forEach(ex => {
+                ctx.fillStyle = "#120E1D";
+                ctx.beginPath();
+                ctx.arc(ex + 2, 133, 9.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = "#FFFFFF";
+                ctx.beginPath();
+                ctx.arc(ex + 5, 130, 3.2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.fillStyle = "rgba(255, 89, 100, 0.42)";
+            ctx.beginPath();
+            ctx.ellipse(82, 150, 10, 5.5, 0, 0, Math.PI * 2);
+            ctx.ellipse(174, 150, 10, 5.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#120E1D";
+            ctx.beginPath();
+            ctx.arc(134, 158, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            // 1 & 2. 平常 / 走路（Idle / Walk）：水汪汪大圓眼 + 可愛小貓嘴 ω
+            [98, 158].forEach(ex => {
+                ctx.fillStyle = "#120E1D";
+                ctx.beginPath();
+                ctx.arc(ex, 135, 10, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = "#FFFFFF";
+                ctx.beginPath();
+                ctx.arc(ex - 3, 131, 3.5, 0, Math.PI * 2);
+                ctx.arc(ex + 3, 138, 1.6, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.fillStyle = "rgba(255, 89, 100, 0.44)";
+            ctx.beginPath();
+            ctx.ellipse(82, 150, 10.5, 5.5, 0, 0, Math.PI * 2);
+            ctx.ellipse(174, 150, 10.5, 5.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "#120E1D";
+            ctx.lineWidth = 3.8;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.arc(121, 156, 6.5, 0, Math.PI);
+            ctx.arc(135, 156, 6.5, 0, Math.PI);
+            ctx.stroke();
+        }
+
+        this.faceTexture.needsUpdate = true;
+    },
+
+    // 建立超萌 Q 版二頭身 3D 主角「滴答」（含手持黃金鑰匙道具與小提燈）
+    createHeroCharacterMesh(withLantern = true) {
+        const group = new THREE.Group();
+        const coatMat = new THREE.MeshStandardMaterial({ color: 0xFFE74C, roughness: 0.38 });
+        const hoodTrimMat = new THREE.MeshStandardMaterial({ color: 0xFFF9C4, roughness: 0.35 });
+        const bootMat = new THREE.MeshStandardMaterial({ color: 0x2B2638, roughness: 0.65 });
+        const earMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.25 });
+        const bellMat = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, metalness: 0.85, roughness: 0.18 });
+
+        this.updateHeroFaceTexture("idle");
+        const faceMat = new THREE.MeshStandardMaterial({ map: this.faceTexture, roughness: 0.5 });
+
+        const leftFoot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), bootMat);
+        leftFoot.scale.set(0.95, 0.85, 1.25);
+        leftFoot.position.set(-0.15, 0.11, 0.04);
+        const rightFoot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), bootMat);
+        rightFoot.scale.set(0.95, 0.85, 1.25);
+        rightFoot.position.set(0.15, 0.11, 0.04);
+        group.add(leftFoot, rightFoot);
+
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 0.68, 18), coatMat);
+        body.position.y = 0.50;
+        body.castShadow = true;
+        group.add(body);
+
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.055, 8, 18), hoodTrimMat);
+        collar.rotation.x = Math.PI / 2;
+        collar.position.y = 0.82;
+        group.add(collar);
+
+        // 左手臂（拿到鑰匙時手上會握著發光黃金鑰匙高舉！）
+        const leftArmPivot = new THREE.Group();
+        leftArmPivot.position.set(-0.34, 0.78, 0);
+        const leftSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.125, 0.32, 12), coatMat);
+        leftSleeve.position.set(-0.07, -0.14, 0);
+        leftSleeve.rotation.z = -0.38;
+        const leftHand = new THREE.Mesh(
+            new THREE.SphereGeometry(0.075, 10, 10),
+            new THREE.MeshStandardMaterial({ color: 0xFFE4C8, roughness: 0.5 })
+        );
+        leftHand.position.set(-0.14, -0.30, 0.02);
+
+        const heldKeyGroup = new THREE.Group();
+        const hkMat = new THREE.MeshStandardMaterial({ color: 0xFFE74C, emissive: 0xF59E0B, emissiveIntensity: 0.7, metalness: 0.8 });
+        const hkRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.035, 8, 16), hkMat);
+        hkRing.position.y = -0.58;
+        const hkShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.32, 8), hkMat);
+        hkShaft.position.y = -0.38;
+        heldKeyGroup.add(hkRing, hkShaft);
+        heldKeyGroup.position.set(-0.14, -0.05, 0.04);
+        heldKeyGroup.visible = false;
+
+        leftArmPivot.add(leftSleeve, leftHand, heldKeyGroup);
+        group.add(leftArmPivot);
+
+        // 右手臂（手提小提燈）
+        const rightArmPivot = new THREE.Group();
+        rightArmPivot.position.set(0.34, 0.78, 0);
+        const rightSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.125, 0.32, 12), coatMat);
+        rightSleeve.position.set(0.07, -0.14, 0);
+        rightSleeve.rotation.z = 0.38;
+        const rightHand = new THREE.Mesh(
+            new THREE.SphereGeometry(0.075, 10, 10),
+            new THREE.MeshStandardMaterial({ color: 0xFFE4C8, roughness: 0.5 })
+        );
+        rightHand.position.set(0.14, -0.30, 0.02);
+        rightArmPivot.add(rightSleeve, rightHand);
+
+        let lanternLight = null;
+        if (withLantern) {
+            const lanternCap = new THREE.Mesh(
+                new THREE.ConeGeometry(0.11, 0.08, 8),
+                new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7 })
+            );
+            lanternCap.position.set(0.16, -0.32, 0.14);
+            const lanternBulb = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.085, 0.095, 0.16, 10),
+                new THREE.MeshBasicMaterial({ color: 0xFFF3B0 })
+            );
+            lanternBulb.position.set(0.16, -0.42, 0.14);
+            rightArmPivot.add(lanternCap, lanternBulb);
+
+            lanternLight = new THREE.PointLight(0xFFE58F, 1.95, 12.5);
+            lanternLight.position.set(0.2, -0.25, 0.25);
+            rightArmPivot.add(lanternLight);
+        }
+        group.add(rightArmPivot);
+
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.24, 0);
+
+        const hood = new THREE.Mesh(new THREE.SphereGeometry(0.50, 22, 22), coatMat);
+        hood.scale.set(1.04, 0.98, 1.02);
+        hood.castShadow = true;
+        headGroup.add(hood);
+
+        const hoodRim = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.06, 10, 22), hoodTrimMat);
+        hoodRim.position.set(0, -0.02, 0.24);
+        hoodRim.rotation.x = -0.15;
+        headGroup.add(hoodRim);
+
+        const face = new THREE.Mesh(new THREE.SphereGeometry(0.39, 22, 22), faceMat);
+        face.position.set(0, -0.02, 0.16);
+        face.rotation.y = -Math.PI / 2;
+        headGroup.add(face);
+
+        [-0.50, 0.50].forEach(ex => {
+            const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.14, 16), earMat);
+            ear.rotation.z = Math.PI / 2;
+            ear.position.set(ex, 0.02, 0);
+            headGroup.add(ear);
+
+            const bell = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 14), bellMat);
+            bell.position.set(ex * 0.72, 0.46, 0);
+            headGroup.add(bell);
+        });
+
+        const bellHammer = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 8), bellMat);
+        bellHammer.position.set(0, 0.52, 0);
+        headGroup.add(bellHammer);
+
+        group.add(headGroup);
+
+        return {
+            group,
+            lanternLight,
+            parts: { leftFoot, rightFoot, leftArmPivot, rightArmPivot, headGroup, hood, face, heldKeyGroup }
+        };
+    },
+
+    buildPlayer() {
+        const hero = this.createHeroCharacterMesh(true);
+        this.playerGroup = hero.group;
+        this.playerLanternLight = hero.lanternLight;
+        this.playerParts = hero.parts;
+        this.scene.add(this.playerGroup);
+    },
+
+    loadCaveProps(caveNum) {
+        Object.values(this.propMeshes).forEach(obj => this.scene.remove(obj.group));
+        this.propMeshes = {};
+        this.colliders = [];
+        this.interactables = [];
+
+        this.leftDoorGroup.rotation.y = 0;
+        this.rightDoorGroup.rotation.y = 0;
+        this.doorLight.color.setHex(0xFF5964);
+
+        this.keyPos = caveNum === 1 ? { x: 1.5, z: 0.2 } : { x: 0.8, z: -0.4 };
+        this.keyPickupGroup.position.set(this.keyPos.x, 0.9, this.keyPos.z);
+        this.keyPickupGroup.visible = false;
+
+        const puzzles = CAVES_DATA[caveNum - 1];
+        const { diffTex: stoneTex } = this.createStoneFloorTextures();
+        const altarStoneMat = new THREE.MeshStandardMaterial({
+            map: stoneTex,
+            color: 0x7E749C,
+            roughness: 0.78
+        });
+
+        puzzles.forEach(pz => {
+            const group = new THREE.Group();
+            group.position.set(pz.x, 0, pz.z);
+
+            const base = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.95, 1.25), altarStoneMat);
+            base.position.y = 0.475;
+            base.castShadow = true;
+            base.receiveShadow = true;
+            group.add(base);
+
+            const trim = new THREE.Mesh(
+                new THREE.BoxGeometry(1.55, 0.14, 1.35),
+                new THREE.MeshStandardMaterial({ color: 0x4A4260, roughness: 0.7 })
+            );
+            trim.position.y = 0.96;
+            group.add(trim);
+
+            if (pz.modelType === "crystal_altar") {
+                const blueCrystalMat = new THREE.MeshStandardMaterial({
+                    color: 0x38BDF8,
+                    emissive: 0x0284C7,
+                    emissiveIntensity: 0.85,
+                    roughness: 0.15,
+                    transparent: true,
+                    opacity: 0.92
+                });
+                const mainShard = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.95, 6), blueCrystalMat);
+                mainShard.position.set(0, 1.45, 0);
+                group.add(mainShard);
+
+                [-0.26, 0.26].forEach((ox, idx) => {
+                    const sub = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.62, 5), blueCrystalMat);
+                    sub.position.set(ox, 1.3, idx === 0 ? 0.12 : -0.1);
+                    sub.rotation.z = idx === 0 ? 0.25 : -0.25;
+                    group.add(sub);
+                });
+            } else if (pz.modelType === "gear_stele") {
+                const stele = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.25, 0.35), altarStoneMat);
+                stele.position.y = 1.6;
+                group.add(stele);
+
+                const gear = this.createWallGear(0.38, 10, 0.15, 0xFFE74C);
+                gear.position.set(0, 1.65, 0.22);
+                group.add(gear);
+            } else if (pz.modelType === "crystal_chest") {
+                const chestMat = new THREE.MeshStandardMaterial({ color: 0x8C5828, roughness: 0.6 });
+                const chest = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.8), chestMat);
+                chest.position.y = 1.32;
+                group.add(chest);
+
+                const gem = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.24, 0),
+                    new THREE.MeshStandardMaterial({ color: 0x4DEEEA, emissive: 0x00B4D8, emissiveIntensity: 0.9 })
+                );
+                gem.position.set(0, 1.45, 0.44);
+                group.add(gem);
+            } else if (pz.modelType === "twin_hourglass") {
+                const glassMat = new THREE.MeshStandardMaterial({ color: 0xFFE74C, emissive: 0xF59E0B, emissiveIntensity: 0.7 });
+                [-0.32, 0.32].forEach(hx => {
+                    const topCone = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 8), glassMat);
+                    topCone.position.set(hx, 1.55, 0);
+                    topCone.rotation.x = Math.PI;
+                    const botCone = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 8), glassMat);
+                    botCone.position.set(hx, 1.18, 0);
+                    group.add(topCone, botCone);
+                });
+            } else if (pz.modelType === "dial_pedestal") {
+                const dialRim = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.55, 0.55, 0.15, 18),
+                    new THREE.MeshStandardMaterial({ color: 0xFFFFFF, emissive: 0x94A3B8, emissiveIntensity: 0.3 })
+                );
+                dialRim.position.y = 1.35;
+                dialRim.rotation.x = Math.PI / 3;
+                group.add(dialRim);
+            }
+
+            const light = new THREE.PointLight(0x4DEEEA, 0.68, 4.2);
+            light.position.set(0, 1.5, 0.3);
+            group.add(light);
+
+            this.scene.add(group);
+            this.propMeshes[pz.id] = { group, light };
+
+            this.colliders.push({ x: pz.x, z: pz.z, r: 1.05, isPuzzle: true });
+            this.interactables.push({ x: pz.x, z: pz.z, r: 1.85, isPuzzle: true, data: pz });
+        });
+
+        const woodTex = this.createWoodTexture();
+        const barrelMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.72 });
+        const ironHoopMat = new THREE.MeshStandardMaterial({ color: 0x94A3B8, metalness: 0.75, roughness: 0.35 });
+        const crateMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x9A6B42, roughness: 0.8 });
+        const roundTableStoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, color: 0x6E6882, roughness: 0.85 });
+        const whiteCrystalMat = new THREE.MeshPhysicalMaterial({
+            color: 0xF8FAFC,
+            emissive: 0xCBD5E1,
+            emissiveIntensity: 0.25,
+            roughness: 0.15,
+            transparent: true,
+            opacity: 0.84
+        });
+
+        const activeDecorList = CAVE_DECOR_SETS[caveNum] || CAVE_DECOR_SETS[1];
+        activeDecorList.forEach((dc, idx) => {
+            const g = new THREE.Group();
+            g.position.set(dc.x, 0, dc.z);
+
+            if (dc.type === "white_crystal_pedestal") {
+                const octBase = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.82, 0.55, 8), roundTableStoneMat);
+                octBase.position.y = 0.275;
+                octBase.castShadow = true;
+                octBase.receiveShadow = true;
+                g.add(octBase);
+
+                const shardSpecs = [
+                    { x: 0, z: 0, r: 0.22, h: 1.15, rx: 0, rz: 0 },
+                    { x: -0.24, z: 0.1, r: 0.17, h: 0.88, rx: 0.08, rz: 0.15 },
+                    { x: 0.22, z: -0.08, r: 0.16, h: 0.85, rx: -0.06, rz: -0.14 },
+                    { x: 0.08, z: 0.22, r: 0.15, h: 0.72, rx: 0.14, rz: -0.05 },
+                    { x: -0.12, z: -0.2, r: 0.14, h: 0.68, rx: -0.12, rz: 0.1 }
+                ];
+                shardSpecs.forEach(sp => {
+                    const crystal = new THREE.Mesh(new THREE.ConeGeometry(sp.r, sp.h, 5), whiteCrystalMat);
+                    crystal.position.set(sp.x, 0.52 + sp.h * 0.45, sp.z);
+                    crystal.rotation.set(sp.rx, 0, sp.rz);
+                    g.add(crystal);
+                });
+            } else if (dc.type === "barrel_crate") {
+                const crateBot = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.62, 0.68), crateMat);
+                crateBot.position.set(-0.36, 0.31, -0.12);
+                crateBot.castShadow = true;
+                g.add(crateBot);
+
+                const crateTop = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.46), crateMat);
+                crateTop.position.set(-0.34, 0.83, -0.1);
+                crateTop.rotation.y = 0.25;
+                crateTop.castShadow = true;
+                g.add(crateTop);
+
+                const addBarrel = (bx, bz, scale) => {
+                    const bGroup = new THREE.Group();
+                    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * scale, 0.28 * scale, 0.72 * scale, 14), barrelMat);
+                    body.position.y = 0.36 * scale;
+                    body.castShadow = true;
+                    bGroup.add(body);
+
+                    [0.18, 0.54].forEach(hy => {
+                        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.295 * scale, 0.022 * scale, 6, 16), ironHoopMat);
+                        hoop.rotation.x = Math.PI / 2;
+                        hoop.position.y = hy * scale;
+                        bGroup.add(hoop);
+                    });
+                    bGroup.position.set(bx, 0, bz);
+                    g.add(bGroup);
+                };
+                addBarrel(0.24, 0.08, 1.0);
+                addBarrel(0.58, 0.36, 0.84);
+
+                const stalagmite = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.32, 1.15, 6),
+                    new THREE.MeshStandardMaterial({ color: 0x3D3554, roughness: 0.9, flatShading: true })
+                );
+                stalagmite.position.set(0.32, 0.575, -0.45);
+                g.add(stalagmite);
+            } else if (dc.type === "candle_table") {
+                const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 0.62, 12), roundTableStoneMat);
+                ped.position.y = 0.31;
+                ped.castShadow = true;
+                g.add(ped);
+
+                const top = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.78, 0.22, 14), roundTableStoneMat);
+                top.position.y = 0.73;
+                top.castShadow = true;
+                top.receiveShadow = true;
+                g.add(top);
+
+                const book = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.34, 0.07, 0.26),
+                    new THREE.MeshStandardMaterial({ color: 0x8C4A32, roughness: 0.8 })
+                );
+                book.position.set(-0.36, 0.87, 0.14);
+                book.rotation.y = 0.32;
+                g.add(book);
+
+                const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.09, 0.06, 10), roundTableStoneMat);
+                saucer.position.set(0.26, 0.86, -0.08);
+                g.add(saucer);
+
+                const candle = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.045, 0.05, 0.24, 8),
+                    new THREE.MeshStandardMaterial({ color: 0xFFFDF5, roughness: 0.4 })
+                );
+                candle.position.set(0.26, 0.98, -0.08);
+                g.add(candle);
+
+                const cFlame = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.045, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xFFE74C })
+                );
+                cFlame.position.set(0.26, 1.13, -0.08);
+                g.add(cFlame);
+                this.torchFlames.push(cFlame);
+
+                const cLight = new THREE.PointLight(0xFFD166, 0.65, 4.2);
+                cLight.position.set(0.26, 1.25, -0.08);
+                g.add(cLight);
+            } else if (dc.type === "stool") {
+                const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.42, 10), roundTableStoneMat);
+                stool.position.y = 0.21;
+                stool.castShadow = true;
+                g.add(stool);
+            } else if (dc.type === "boulder_cluster") {
+                const rockMat = new THREE.MeshStandardMaterial({ color: 0x3D3554, roughness: 0.9, flatShading: true });
+                const rMain = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), rockMat);
+                rMain.position.y = 0.55;
+                rMain.castShadow = true;
+                const rSub = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), rockMat);
+                rSub.position.set(0.55, 0.35, 0.3);
+                g.add(rMain, rSub);
+            } else if (dc.type === "puddle") {
+                const createRealisticPuddleShape = (rx, rz, seed) => {
+                    const shape = new THREE.Shape();
+                    const lobes = [
+                        { ang: 0.0, mulR: 1.08, mulZ: 0.72 },
+                        { ang: 0.65, mulR: 0.82, mulZ: 1.05 },
+                        { ang: 1.35, mulR: 1.18, mulZ: 0.88 },
+                        { ang: 2.05, mulR: 0.68, mulZ: 0.94 },
+                        { ang: 2.75, mulR: 1.04, mulZ: 0.65 },
+                        { ang: 3.45, mulR: 0.92, mulZ: 1.12 },
+                        { ang: 4.15, mulR: 1.15, mulZ: 0.78 },
+                        { ang: 4.85, mulR: 0.74, mulZ: 0.96 },
+                        { ang: 5.55, mulR: 0.96, mulZ: 0.84 }
+                    ];
+                    const pts = lobes.map((lb, i) => {
+                        const jitter = 0.92 + Math.sin(seed * 3.1 + i * 1.7) * 0.14;
+                        return {
+                            x: Math.cos(lb.ang) * rx * lb.mulR * jitter,
+                            y: Math.sin(lb.ang) * rz * lb.mulZ * jitter
+                        };
+                    });
+                    shape.moveTo((pts[0].x + pts[pts.length - 1].x) / 2, (pts[0].y + pts[pts.length - 1].y) / 2);
+                    for (let i = 0; i < pts.length; i++) {
+                        const curr = pts[i];
+                        const next = pts[(i + 1) % pts.length];
+                        shape.quadraticCurveTo(curr.x, curr.y, (curr.x + next.x) / 2, (curr.y + next.y) / 2);
+                    }
+                    return shape;
+                };
+
+                const dampShape = createRealisticPuddleShape(dc.r * 1.24, dc.r * 0.96, idx + 1);
+                const dampMesh = new THREE.Mesh(
+                    new THREE.ShapeGeometry(dampShape),
+                    new THREE.MeshStandardMaterial({
+                        color: 0x110E1B,
+                        roughness: 0.42,
+                        transparent: true,
+                        opacity: 0.58
+                    })
+                );
+                dampMesh.rotation.x = -Math.PI / 2;
+                dampMesh.rotation.z = (idx % 5) * 0.6;
+                dampMesh.position.y = 0.012;
+                g.add(dampMesh);
+
+                const waterShape = createRealisticPuddleShape(dc.r * 0.98, dc.r * 0.74, idx + 1);
+                const puddle = new THREE.Mesh(
+                    new THREE.ShapeGeometry(waterShape),
+                    new THREE.MeshPhysicalMaterial({
+                        color: 0x1B365D,
+                        emissive: 0x0C4A6E,
+                        emissiveIntensity: 0.22,
+                        roughness: 0.05,
+                        metalness: 0.35,
+                        reflectivity: 0.95,
+                        clearcoat: 1.0,
+                        clearcoatRoughness: 0.06,
+                        transparent: true,
+                        opacity: 0.78
+                    })
+                );
+                puddle.rotation.x = -Math.PI / 2;
+                puddle.rotation.z = (idx % 5) * 0.6;
+                puddle.position.y = 0.02;
+                g.add(puddle);
+            }
+
+            this.scene.add(g);
+            this.propMeshes["decor_" + idx] = { group: g };
+
+            if (dc.type !== "puddle") {
+                this.colliders.push({ x: dc.x, z: dc.z, r: dc.r, isPuzzle: false });
+            }
+            if (!dc.silent) {
+                this.interactables.push({
+                    x: dc.x,
+                    z: dc.z,
+                    r: dc.type === "puddle" ? dc.r + 0.25 : dc.r + 0.75,
+                    isPuzzle: false,
+                    data: dc
+                });
+            }
+        });
+    },
+
+    resolveCollision(nx, nz) {
+        const playerRadius = 0.45;
+        let rx = nx;
+        let rz = nz;
+        let hitObstacle = false;
+
+        for (const col of this.colliders) {
+            const dx = rx - col.x;
+            const dz = rz - col.z;
+            const dist = Math.hypot(dx, dz);
+            const minDist = col.r + playerRadius;
+
+            if (dist < minDist) {
+                if (!col.isPuzzle) hitObstacle = true;
+                if (dist === 0) {
+                    rx += minDist;
+                } else {
+                    const push = minDist - dist;
+                    rx += (dx / dist) * push;
+                    rz += (dz / dist) * push;
+                }
+            }
+        }
+
+        if (hitObstacle && GameState.bumpCooldown <= 0 && GameState.phase === "PLAYING") {
+            GameState.bumpCooldown = 4.2;
+            const bumpLines = ["😣 哎呀！撞到了！", "👀 原來這個不是關卡～"];
+            this.triggerHeroReaction("splash", bumpLines[Math.floor(Math.random() * bumpLines.length)], 1.6);
+        }
+
+        // 依據該山洞專屬的不規則天然洞穴輪廓限制行走範圍
+        rx = Math.max(-21.2, Math.min(21.4, rx));
+        const bounds = getCaveBoundsAtX(rx, GameState.cave);
+        rz = Math.max(bounds.minZ + 0.75, Math.min(bounds.maxZ - 0.75, rz));
+        return { x: rx, z: rz };
+    },
+
+    markPuzzleSolved(pzId) {
+        const prop = this.propMeshes[pzId];
+        if (!prop) return;
+        prop.light.color.setHex(0x38E54D);
+        prop.light.intensity = 1.15;
+    },
+
+    spawnEscapeKey() {
+        this.keyPickupGroup.visible = true;
+    },
+
+    openExitDoor() {
+        GameState.doorOpen = true;
+        this.doorLight.color.setHex(0x38E54D);
+        this.doorLight.intensity = 2.0;
+        SoundFX.playDoorOpen();
+    },
+
+    updateHeroSpeechBubble() {
+        const bubble = document.getElementById("hero-speech-bubble");
+        if (!bubble || !this.playerGroup || !this.camera || GameState.phase !== "PLAYING") {
+            if (bubble) bubble.style.display = "none";
+            return;
+        }
+        if (GameState.speechText && GameState.speechTimer > 0) {
+            const headPos = new THREE.Vector3(this.playerPos.x, 2.15, this.playerPos.z);
+            headPos.project(this.camera);
+            const container = document.getElementById("three-mount");
+            const sx = (headPos.x * 0.5 + 0.5) * container.clientWidth;
+            const sy = (-headPos.y * 0.5 + 0.5) * container.clientHeight;
+            bubble.style.left = `${sx}px`;
+            bubble.style.top = `${sy}px`;
+            bubble.textContent = GameState.speechText;
+            bubble.style.display = "block";
+        } else {
+            bubble.style.display = "none";
+        }
+    },
+
+    triggerHeroReaction(mood, text, duration = 2.0) {
+        GameState.heroMood = mood;
+        GameState.moodTimer = duration;
+        if (text) {
+            GameState.speechText = text;
+            GameState.speechTimer = duration;
+        }
+    },
+
+    update(dt, elapsed) {
+        this.wallGears.forEach(wg => {
+            wg.mesh.rotation.z += wg.speed * dt;
+        });
+
+        this.torchFlames.forEach((fl, i) => {
+            const flicker = 0.9 + Math.sin(elapsed * 14 + i) * 0.16;
+            fl.scale.set(flicker, 0.85 + Math.cos(elapsed * 18 + i) * 0.2, flicker);
+        });
+
+        // 黃金逃脫鑰匙旋轉漂浮特效
+        if (this.keyPickupGroup && this.keyPickupGroup.visible) {
+            this.keyPickupGroup.rotation.y += dt * 2.4;
+            this.keyPickupGroup.position.y = 0.95 + Math.sin(elapsed * 4) * 0.14;
+        }
+
+        // 鐘乳石滴水物理與水面漣漪
+        this.waterDrops.forEach(d => {
+            if (d.waitTimer > 0) {
+                d.waitTimer -= dt;
+                d.scale = Math.min(1, d.scale + dt * 0.9);
+                d.mesh.scale.setScalar(d.scale);
+                d.mesh.position.y = d.tipY;
+            } else {
+                d.vy += 15 * dt;
+                d.y -= d.vy * dt;
+                d.mesh.position.y = d.y;
+
+                if (d.y <= 0.05) {
+                    SoundFX.playDrip();
+                    const ringGeo = new THREE.RingGeometry(0.06, 0.12, 16);
+                    const ringMat = new THREE.MeshBasicMaterial({
+                        color: 0x90E0EF,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.8
+                    });
+                    const ripple = new THREE.Mesh(ringGeo, ringMat);
+                    ripple.rotation.x = -Math.PI / 2;
+                    ripple.position.set(d.x, 0.02, d.z);
+                    this.scene.add(ripple);
+                    this.waterRipples.push({ mesh: ripple, age: 0 });
+
+                    d.y = d.tipY;
+                    d.vy = 0;
+                    d.scale = 0.15;
+                    d.waitTimer = 1.6 + Math.random() * 2.4;
+                }
+            }
+        });
+
+        for (let i = this.waterRipples.length - 1; i >= 0; i--) {
+            const rp = this.waterRipples[i];
+            rp.age += dt;
+            const s = 1 + rp.age * 7;
+            rp.mesh.scale.set(s, s, 1);
+            rp.mesh.material.opacity = Math.max(0, 0.8 - rp.age * 1.4);
+            if (rp.age > 0.6) {
+                this.scene.remove(rp.mesh);
+                this.waterRipples.splice(i, 1);
+            }
+        }
+
+        // 出口大門開啟旋轉
+        if (GameState.doorOpen) {
+            this.leftDoorGroup.rotation.y = Math.min(Math.PI * 0.52, this.leftDoorGroup.rotation.y + dt * 2.2);
+            this.rightDoorGroup.rotation.y = Math.max(-Math.PI * 0.52, this.rightDoorGroup.rotation.y - dt * 2.2);
+        }
+
+        // 過關走進山洞石門的平滑過場動畫（角色真實走向門內深處）
+        if (GameState.phase === "TRANSITION" || GameState.phase === "ESCAPE_OUTRO") {
+            this.playerPos.x += 2.8 * dt;
+            this.playerPos.z += (0 - this.playerPos.z) * 3.0 * dt;
+            this.playerGroup.rotation.y = Math.PI / 2;
+            this.playerGroup.position.set(
+                this.playerPos.x,
+                Math.abs(Math.sin(elapsed * 14)) * (GameState.phase === "ESCAPE_OUTRO" ? 0.24 : 0.12),
+                this.playerPos.z
+            );
+            if (this.playerParts) {
+                const swing = Math.sin(elapsed * 14) * 0.45;
+                if (GameState.phase === "ESCAPE_OUTRO") {
+                    this.playerParts.leftArmPivot.rotation.set(0, 0, 2.55);
+                    this.playerParts.rightArmPivot.rotation.set(0, 0, -2.55);
+                } else {
+                    this.playerParts.leftArmPivot.rotation.set(swing, 0, 0);
+                    this.playerParts.rightArmPivot.rotation.set(-swing, 0, 0);
+                }
+                this.playerParts.leftFoot.position.z = 0.04 - swing * 0.22;
+                this.playerParts.rightFoot.position.z = 0.04 + swing * 0.22;
+            }
+            this.updateHeroSpeechBubble();
+            this.camera.position.x += (18.8 - this.camera.position.x) * 0.06;
+            this.camera.position.y += (3.8 - this.camera.position.y) * 0.06;
+            this.camera.position.z += (4.8 - this.camera.position.z) * 0.06;
+            this.camera.lookAt(21.6, 1.8, 0);
+            return;
+        }
+
+        // 主角移動與實體碰撞繞道（方向鍵輸入隨目前攝影機水平視角 yaw 旋轉，符合第一/第三人稱直覺）
+        let vx = 0, vz = 0;
+        const speed = 5.4;
+        if (GameState.phase === "PLAYING") {
+            let inputX = 0;
+            let inputZ = 0;
+            if (this.keys.up) inputZ -= 1;
+            if (this.keys.down) inputZ += 1;
+            if (this.keys.left) inputX -= 1;
+            if (this.keys.right) inputX += 1;
+
+            if (inputX !== 0 || inputZ !== 0) {
+                this.targetPos = null;
+                const yaw = this.camOrbit.yaw;
+                const cosY = Math.cos(yaw);
+                const sinY = Math.sin(yaw);
+                const worldX = inputX * cosY + inputZ * sinY;
+                const worldZ = -inputX * sinY + inputZ * cosY;
+                const len = Math.hypot(worldX, worldZ);
+                vx = (worldX / len) * speed * dt;
+                vz = (worldZ / len) * speed * dt;
+            } else if (this.targetPos) {
+                const dx = this.targetPos.x - this.playerPos.x;
+                const dz = this.targetPos.z - this.playerPos.z;
+                const dist = Math.hypot(dx, dz);
+                if (dist > 0.15) {
+                    vx = (dx / dist) * speed * dt;
+                    vz = (dz / dist) * speed * dt;
+                } else {
+                    this.targetPos = null;
+                }
+            }
+        }
+
+        const isMoving = Math.hypot(vx, vz) > 0.001;
+        if (isMoving) {
+            const nextPos = this.resolveCollision(this.playerPos.x + vx, this.playerPos.z + vz);
+            this.playerPos.x = nextPos.x;
+            this.playerPos.z = nextPos.z;
+
+            const targetAngle = Math.atan2(vx, vz);
+            this.playerGroup.rotation.y = targetAngle;
+            this.playerGroup.position.y = Math.abs(Math.sin(elapsed * 14)) * 0.12;
+        } else {
+            this.playerGroup.position.y = Math.sin(elapsed * 3) * 0.03;
+        }
+
+        this.playerGroup.position.x = this.playerPos.x;
+        this.playerGroup.position.z = this.playerPos.z;
+
+        // 偵測是否踩到水灘（觸發「唉唷！」驚訝表情與水花濺起特效）
+        if (GameState.phase === "PLAYING") {
+            if (GameState.bumpCooldown > 0) GameState.bumpCooldown -= dt;
+
+            let steppedPuddle = -1;
+            const activeDecorList = CAVE_DECOR_SETS[GameState.cave] || CAVE_DECOR_SETS[1];
+            activeDecorList.forEach((dc, idx) => {
+                if (dc.type === "puddle" && Math.hypot(this.playerPos.x - dc.x, this.playerPos.z - dc.z) < dc.r * 0.85) {
+                    steppedPuddle = idx;
+                }
+            });
+            if (steppedPuddle !== -1 && GameState.lastPuddleIdx !== steppedPuddle) {
+                GameState.lastPuddleIdx = steppedPuddle;
+                this.triggerHeroReaction("splash", "💦 唉唷！好冰！", 1.8);
+                SoundFX.playDrip();
+                // 腳下濺起水花漣漪
+                const splashRing = new THREE.Mesh(
+                    new THREE.RingGeometry(0.15, 0.28, 18),
+                    new THREE.MeshBasicMaterial({ color: 0x38BDF8, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+                );
+                splashRing.rotation.x = -Math.PI / 2;
+                splashRing.position.set(this.playerPos.x, 0.04, this.playerPos.z);
+                this.scene.add(splashRing);
+                this.waterRipples.push({ mesh: splashRing, age: 0 });
+            } else if (steppedPuddle === -1) {
+                GameState.lastPuddleIdx = -1;
+            }
+
+            // 移動探索時的可愛自言自語計時器（每隔幾秒根據剩餘進度說話並切換神情）
+            if (GameState.speechTimer > 0) {
+                GameState.speechTimer -= dt;
+            }
+            if (GameState.moodTimer <= 0) {
+                GameState.chatterCooldown -= dt;
+                if (GameState.chatterCooldown <= 0) {
+                    GameState.chatterCooldown = 4.5 + Math.random() * 2.5;
+                    const currentCavePuzzles = CAVES_DATA[GameState.cave - 1] || [];
+                    const remain = currentCavePuzzles.filter(p => !GameState.solvedIds.has(p.id)).length;
+                    let lines = [];
+                    if (GameState.hasKey) {
+                        lines = ["🚪 出口大門在最右邊！", "🏃‍♂️ 快逃出山洞吧！"];
+                    } else if (remain === 0) {
+                        lines = ["🗝️ 鑰匙出現了，快去拿！", "✨ 黃金鑰匙在山洞中央！"];
+                    } else if (remain === 1) {
+                        lines = ["💪 只剩最後 1 個關卡了！", "🔍 最後一個機關在哪裡呢？"];
+                    } else if (remain === 2) {
+                        lines = ["💪 還差 2 個關卡！", "🔍 剩下 2 個機關在哪裡呢？"];
+                    } else {
+                        lines = ["🔍 關卡在哪裡呢？", `💪 還差 ${remain} 個關卡！`, "👀 看看左下角的小地圖吧！"];
+                    }
+                    const chosen = lines[Math.floor(Math.random() * lines.length)];
+                    this.triggerHeroReaction("thinking", chosen, 2.5);
+                }
+            }
+        }
+
+        // 更新主角表情計時與 6 種生動動作（平常、走路、踩水、拿到鑰匙、思考、成功脫逃）
+        if (GameState.moodTimer > 0) {
+            GameState.moodTimer -= dt;
+            if (GameState.moodTimer <= 0) {
+                GameState.heroMood = isMoving ? "walk" : "idle";
+            }
+        } else {
+            GameState.heroMood = isMoving ? "walk" : "idle";
+        }
+
+        this.updateHeroFaceTexture(GameState.heroMood);
+        if (this.playerParts) {
+            const p = this.playerParts;
+            if (p.heldKeyGroup) {
+                p.heldKeyGroup.visible = GameState.hasKey;
+            }
+            if (GameState.heroMood === "celebrate") {
+                // 6. 成功脫逃大笑舉拳歡呼
+                this.playerGroup.position.y = Math.abs(Math.sin(elapsed * 12)) * 0.42;
+                p.headGroup.rotation.set(-0.08, 0, Math.sin(elapsed * 14) * 0.16);
+                p.leftArmPivot.rotation.set(0, 0, 2.65);
+                p.rightArmPivot.rotation.set(0, 0, -2.65);
+            } else if (GameState.heroMood === "happy") {
+                // 4. 拿到鑰匙開心高舉黃金鑰匙跳躍
+                this.playerGroup.position.y = Math.abs(Math.sin(elapsed * 10)) * 0.36;
+                p.headGroup.rotation.set(0, 0, Math.sin(elapsed * 12) * 0.14);
+                p.leftArmPivot.rotation.set(0, 0, 2.55);
+                p.rightArmPivot.rotation.set(0, 0, -2.45);
+                p.leftFoot.position.z = 0.04;
+                p.rightFoot.position.z = 0.04;
+            } else if (GameState.heroMood === "splash") {
+                // 3. 踩水滑倒張開雙手驚訝後仰
+                p.headGroup.rotation.set(-0.18, 0, Math.sin(elapsed * 22) * 0.16);
+                p.leftArmPivot.rotation.set(0, 0, 1.35);
+                p.rightArmPivot.rotation.set(0, 0, -1.35);
+                p.leftFoot.position.z = 0.18;
+                p.rightFoot.position.z = -0.1;
+            } else if (GameState.heroMood === "thinking") {
+                // 5. 歪頭摸下巴思考動作
+                p.headGroup.rotation.set(0.05, 0, -0.22 + Math.sin(elapsed * 4) * 0.06);
+                p.leftArmPivot.rotation.set(-1.35, 0.4, -0.65);
+                p.rightArmPivot.rotation.set(0, 0, 0);
+                if (isMoving) {
+                    const swing = Math.sin(elapsed * 14) * 0.4;
+                    p.leftFoot.position.z = 0.04 - swing * 0.22;
+                    p.rightFoot.position.z = 0.04 + swing * 0.22;
+                }
+            } else if (isMoving) {
+                // 2. 走路擺動雙手與雙腳
+                const swing = Math.sin(elapsed * 14) * 0.45;
+                p.headGroup.rotation.set(0, 0, Math.sin(elapsed * 14) * 0.07);
+                p.leftArmPivot.rotation.set(swing, 0, 0);
+                p.rightArmPivot.rotation.set(-swing, 0, 0);
+                p.leftFoot.position.z = 0.04 - swing * 0.22;
+                p.rightFoot.position.z = 0.04 + swing * 0.22;
+            } else {
+                // 1. 平常站立呼吸微晃
+                p.headGroup.rotation.set(0, 0, Math.sin(elapsed * 2.5) * 0.04);
+                p.leftArmPivot.rotation.set(0, 0, 0);
+                p.rightArmPivot.rotation.set(0, 0, 0);
+                p.leftFoot.position.z = 0.04;
+                p.rightFoot.position.z = 0.04;
+            }
+        }
+        this.updateHeroSpeechBubble();
+
+        // 偵測是否走過去撿到黃金逃脫鑰匙
+        if (GameState.phase === "PLAYING" && this.keyPickupGroup.visible && !GameState.hasKey) {
+            const distToKey = Math.hypot(this.playerPos.x - this.keyPos.x, this.playerPos.z - this.keyPos.z);
+            if (distToKey < 1.35) {
+                this.keyPickupGroup.visible = false;
+                GameState.hasKey = true;
+                this.triggerHeroReaction("happy", "🗝️ 太棒了！拿到鑰匙！", 2.4);
+                updateHUD();
+                this.openExitDoor();
+                showToast("🗝️ 取得黃金鑰匙！山洞石門開啟了，快走到右方出口！");
+            }
+        }
+
+        // 近距離相機跟隨主角 + 上下左右自由環繞視角（俯角上限鎖定於山洞岩頂下方，不會穿出洞頂）
+        const targetLookX = Math.max(-15.5, Math.min(15.5, this.playerPos.x * 0.85));
+        const targetLookZ = this.playerPos.z * 0.45;
+        const camDist = 8.4;
+        const desiredCamX = targetLookX + Math.sin(this.camOrbit.yaw) * camDist;
+        const desiredCamY = Math.max(0.75, Math.min(5.3, Math.sin(this.camOrbit.pitch) * camDist + 1.45));
+        const desiredCamZ = targetLookZ + Math.cos(this.camOrbit.yaw) * Math.cos(this.camOrbit.pitch) * camDist;
+        const lookAtY = this.camOrbit.pitch < 0.22 ? 1.1 + (0.22 - this.camOrbit.pitch) * 5.8 : 1.05;
+
+        this.camera.position.x += (desiredCamX - this.camera.position.x) * 0.12;
+        this.camera.position.y += (desiredCamY - this.camera.position.y) * 0.12;
+        this.camera.position.z += (desiredCamZ - this.camera.position.z) * 0.12;
+        this.camera.lookAt(targetLookX, lookAtY, targetLookZ);
+
+        if (GameState.phase === "PLAYING") {
+            this.checkProximity();
+        }
+        drawMinimap();
+    },
+
+    checkProximity() {
+        let closest = null;
+        let minDist = Infinity;
+
+        for (const item of this.interactables) {
+            const d = Math.hypot(this.playerPos.x - item.x, this.playerPos.z - item.z);
+            if (d <= item.r && d < minDist) {
+                minDist = d;
+                closest = item;
+            }
+        }
+
+        const dialog = document.getElementById("proximity-dialog");
+        const titleEl = document.getElementById("dialog-title");
+        const descEl = document.getElementById("dialog-desc");
+        const btnEl = document.getElementById("dialog-action-btn");
+
+        if (closest) {
+            const isNewArrival = GameState.nearbyInteractable !== closest;
+            GameState.nearbyInteractable = closest;
+            titleEl.textContent = closest.data.name;
+            if (closest.isPuzzle) {
+                const isSolved = GameState.solvedIds.has(closest.data.id);
+                descEl.textContent = isSolved
+                    ? `已完成解謎！獲得了【${closest.data.rewardName}】。`
+                    : closest.data.desc;
+                btnEl.style.display = isSolved ? "none" : "inline-block";
+                btnEl.textContent = "🔍 調查機關";
+                if (isNewArrival && !isSolved) {
+                    this.triggerHeroReaction("thinking", "🤔 這個機關怎麼解呢？", 2.4);
+                }
+            } else {
+                descEl.textContent = closest.data.desc;
+                btnEl.style.display = "none";
+            }
+            dialog.classList.add("visible");
+        } else {
+            GameState.nearbyInteractable = null;
+            dialog.classList.remove("visible");
+        }
+
+        // 取得鑰匙且大門開啟後，走到右側出口大門即可過關
+        if (GameState.hasKey && GameState.doorOpen && this.playerPos.x > 19.4 && Math.abs(this.playerPos.z) < 2.2) {
+            handleCaveComplete();
+        }
+    },
+
+    onResize() {
+        const container = document.getElementById("three-mount");
+        if (!container || !this.renderer) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(w, h);
+    }
+};
+
+/**
+ * ============================================================================
+ * 5. 左下角即時平面雷達小地圖渲染
+ * ============================================================================
+ */
+function drawMinimap() {
+    const canvas = document.getElementById("minimapCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // 地圖座標轉換：X [-23.5 ~ 23.5] (寬47), Z [-10.5 ~ 10.5] (高21)
+    const mapX = x => ((x + 23.5) / 47) * (w - 16) + 8;
+    const mapY = z => ((z + 10.5) / 21) * (h - 12) + 6;
+
+    // 繪製該山洞專屬的不規則天然洞穴輪廓
+    ctx.fillStyle = "#261F3B";
+    ctx.strokeStyle = "#5C5470";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let x = -23.5; x <= 23.5; x += 1.5) {
+        const py = mapY(getCaveBoundsAtX(x, GameState.cave).minZ);
+        if (x === -23.5) ctx.moveTo(mapX(x), py);
+        else ctx.lineTo(mapX(x), py);
+    }
+    for (let x = 23.5; x >= -23.5; x -= 1.5) {
+        ctx.lineTo(mapX(x), mapY(getCaveBoundsAtX(x, GameState.cave).maxZ));
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 繪製水灘與障礙物縮圖
+    const activeDecorList = CAVE_DECOR_SETS[GameState.cave] || CAVE_DECOR_SETS[1];
+    activeDecorList.forEach(dc => {
+        const mx = mapX(dc.x);
+        const my = mapY(dc.z);
+        if (dc.type === "puddle") {
+            ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+            ctx.beginPath();
+            ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillStyle = "#4A435C";
+            ctx.fillRect(mx - 2.5, my - 2.5, 5, 5);
+        }
+    });
+
+    // 繪製右側出口大門
+    const doorX = mapX(21.4);
+    const doorY = mapY(0);
+    ctx.fillStyle = GameState.doorOpen ? "#38E54D" : "#FF5964";
+    ctx.fillRect(doorX - 2, doorY - 10, 4, 20);
+
+    // 繪製 5 個關卡設施（未解開為發光青藍菱形，已解開為綠色圓點）
+    const puzzles = CAVES_DATA[GameState.cave - 1] || [];
+    puzzles.forEach(pz => {
+        const px = mapX(pz.x);
+        const py = mapY(pz.z);
+        const solved = GameState.solvedIds.has(pz.id);
+        ctx.fillStyle = solved ? "#38E54D" : "#4DEEEA";
+        ctx.beginPath();
+        if (solved) {
+            ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        } else {
+            ctx.moveTo(px, py - 4.2);
+            ctx.lineTo(px + 4.2, py);
+            ctx.lineTo(px, py + 4.2);
+            ctx.lineTo(px - 4.2, py);
+            ctx.closePath();
+        }
+        ctx.fill();
+    });
+
+    // 繪製黃金逃脫鑰匙位置
+    const keyStatusEl = document.getElementById("minimap-key-status");
+    if (GameState.hasKey) {
+        keyStatusEl.textContent = "🗝️ 已取得鑰匙";
+        keyStatusEl.style.color = "#38E54D";
+    } else if (Scene3D.keyPickupGroup && Scene3D.keyPickupGroup.visible) {
+        keyStatusEl.textContent = "🗝️ 鑰匙已現身！";
+        keyStatusEl.style.color = "#FFE74C";
+        const kx = mapX(Scene3D.keyPos.x);
+        const ky = mapY(Scene3D.keyPos.z);
+        ctx.fillStyle = "#FFE74C";
+        ctx.beginPath();
+        ctx.arc(kx, ky, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    } else {
+        keyStatusEl.textContent = "鑰匙未出現";
+        keyStatusEl.style.color = "#94A3B8";
+    }
+
+    // 繪製主角「滴答」即時位置光點
+    const plX = mapX(Scene3D.playerPos.x);
+    const plY = mapY(Scene3D.playerPos.z);
+    ctx.fillStyle = "#FFE74C";
+    ctx.beginPath();
+    ctx.arc(plX, plY, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#FF5964";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+}
+
+/**
+ * ============================================================================
+ * 6. 3 秒時間漩渦開場動畫引擎（獨立高幀率 Canvas 渲染，100% 穩定播放）
+ * ============================================================================
+ */
+let vortexAnimId = null;
+function playVortexIntro(onFinished) {
+    const screen = document.getElementById("vortex-screen");
+    const canvas = document.getElementById("vortex-canvas");
+    screen.classList.remove("hidden");
+
+    const wrapper = document.getElementById("game-wrapper");
+    const w = wrapper.clientWidth || 960;
+    const h = wrapper.clientHeight || 600;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+
+    // 生成散落各處的 1~12 數字碎片
+    const scatteredNumbers = [];
+    for (let i = 1; i <= 12; i++) {
+        const ang = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.7;
+        const dist = Math.min(w, h) * (0.22 + Math.random() * 0.25);
+        scatteredNumbers.push({
+            num: String(i),
+            startX: Math.cos(ang) * dist,
+            startY: Math.sin(ang) * dist * 0.8,
+            twist: 3.5 + Math.random() * 3.0,
+            color: i % 2 === 0 ? "#FFE74C" : "#4DEEEA",
+            baseSize: 28 + Math.random() * 14
+        });
+    }
+
+    // 時空粒子星塵
+    const particles = Array.from({ length: 45 }, () => ({
+        ang: Math.random() * Math.PI * 2,
+        dist: 40 + Math.random() * Math.max(w, h) * 0.55,
+        size: 2 + Math.random() * 4,
+        color: ["#4DEEEA", "#FFE74C", "#FF5964", "#FFFFFF"][Math.floor(Math.random() * 4)],
+        speed: 2.5 + Math.random() * 3.5
+    }));
+
+    // 繪製與 3D 遊戲一致的「滴答」Q版角色（黃色連帽雨衣 + 白色雙鈴鬧鐘大耳機 + 驚訝表情）
+    function drawChibiTick(c, scale, rotAngle, armWave) {
+        c.save();
+        c.scale(scale, scale);
+        c.rotate(rotAngle);
+
+        // 1. 揮舞的雙手臂（黃色雨衣袖子 + 小手）
+        [-1, 1].forEach(side => {
+            c.save();
+            c.translate(side * 26, 12);
+            c.rotate(side * (0.85 + Math.sin(armWave) * 0.35));
+            c.fillStyle = "#FFE74C";
+            c.strokeStyle = "#120E1D";
+            c.lineWidth = 3;
+            c.beginPath();
+            c.roundRect(-7, -26, 14, 28, 7);
+            c.fill();
+            c.stroke();
+
+            c.fillStyle = "#FFE4C8";
+            c.beginPath();
+            c.arc(0, -28, 6, 0, Math.PI * 2);
+            c.fill();
+            c.stroke();
+            c.restore();
+        });
+
+        // 2. 可愛小黑雨靴雙腳
+        [-12, 12].forEach((fx, idx) => {
+            c.fillStyle = "#2B2638";
+            c.strokeStyle = "#120E1D";
+            c.lineWidth = 3;
+            c.beginPath();
+            c.ellipse(fx, 48 + (idx === 0 ? Math.sin(armWave) * 4 : -Math.sin(armWave) * 4), 9, 7, 0, 0, Math.PI * 2);
+            c.fill();
+            c.stroke();
+        });
+
+        // 3. 蓬鬆傘狀黃色小雨衣身體
+        c.fillStyle = "#FFE74C";
+        c.strokeStyle = "#120E1D";
+        c.lineWidth = 3.5;
+        c.beginPath();
+        c.moveTo(-22, 6);
+        c.lineTo(22, 6);
+        c.lineTo(32, 44);
+        c.lineTo(-32, 44);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        // 雨衣中線與領口
+        c.beginPath();
+        c.moveTo(0, 8);
+        c.lineTo(0, 44);
+        c.stroke();
+
+        // 4. 頭頂雙銀鈴鐺 + 鬧鐘小錘
+        c.fillStyle = "#E2E8F0";
+        c.strokeStyle = "#120E1D";
+        c.lineWidth = 3;
+        c.fillRect(-3, -64, 6, 12);
+        c.strokeRect(-3, -64, 6, 12);
+        [-24, 24].forEach(bx => {
+            c.beginPath();
+            c.arc(bx, -50, 11, 0, Math.PI * 2);
+            c.fill();
+            c.stroke();
+        });
+
+        // 5. 大頭黃色連帽兜帽
+        c.fillStyle = "#FFE74C";
+        c.beginPath();
+        c.arc(0, -18, 36, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+
+        // 6. 臉部 + 棕色可愛瀏海 + 受驚圈圈眼表情
+        c.fillStyle = "#FFE4C8";
+        c.beginPath();
+        c.arc(0, -15, 26, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+
+        // 臉部上方受驚陰影
+        c.fillStyle = "rgba(100, 116, 139, 0.35)";
+        c.beginPath();
+        c.arc(0, -15, 25, Math.PI, Math.PI * 2);
+        c.fill();
+
+        // 棕色齊瀏海
+        c.fillStyle = "#5A3821";
+        c.beginPath();
+        c.arc(0, -18, 26, Math.PI * 1.05, Math.PI * 1.95);
+        c.lineTo(14, -22);
+        c.lineTo(6, -28);
+        c.lineTo(0, -21);
+        c.lineTo(-8, -28);
+        c.lineTo(-16, -22);
+        c.closePath();
+        c.fill();
+
+        // 圈圈驚嚇眼睛
+        [-10, 10].forEach(ex => {
+            c.fillStyle = "#FFFFFF";
+            c.beginPath();
+            c.arc(ex, -13, 6.5, 0, Math.PI * 2);
+            c.fill();
+            c.lineWidth = 2;
+            c.stroke();
+
+            c.beginPath();
+            c.arc(ex, -13, 3.2, 0, Math.PI * 2);
+            c.stroke();
+        });
+
+        // 驚訝張大嘴
+        c.fillStyle = "#BE123C";
+        c.beginPath();
+        c.ellipse(0, -1, 6, 4.5, 0, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+
+        // 7. 兩側白色大圓鬧鐘耳機
+        [-36, 36].forEach(earX => {
+            c.fillStyle = "#FFFFFF";
+            c.lineWidth = 3;
+            c.beginPath();
+            c.roundRect(earX - 7, -30, 14, 26, 6);
+            c.fill();
+            c.stroke();
+        });
+
+        c.restore();
+    }
+
+    SoundFX.playVortex();
+    const startTime = performance.now();
+    const duration = 3000;
+
+    function finishIntro() {
+        cancelAnimationFrame(vortexAnimId);
+        screen.classList.add("hidden");
+        onFinished();
+    }
+
+    document.getElementById("skip-vortex-btn").onclick = () => {
+        SoundFX.playClick();
+        finishIntro();
+    };
+
+    function cleanRenderVortex(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const easeIn = progress * progress;
+        const cx = w / 2;
+        const cy = h / 2 - 15;
+
+        const bgGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(w, h) * 0.65);
+        bgGrad.addColorStop(0, "#312456");
+        bgGrad.addColorStop(0.55, "#1B1430");
+        bgGrad.addColorStop(1, "#0D0A17");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        const armColors = ["#4DEEEA", "#FF5964", "#FFE74C", "#8B5CF6"];
+        for (let rIdx = 12; rIdx >= 1; rIdx--) {
+            const radius = rIdx * (Math.min(w, h) * 0.042) * (1 - easeIn * 0.35);
+            const rot = elapsed * 0.005 * (rIdx % 2 === 0 ? 1 : -1) + rIdx * 0.45;
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(rot);
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(4, radius), 0, Math.PI * 1.45);
+            ctx.strokeStyle = armColors[rIdx % armColors.length];
+            ctx.lineWidth = 4 + (rIdx % 3);
+            ctx.globalAlpha = 0.65;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        ctx.fillStyle = "#090710";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 28 * (1 - easeIn * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+
+        particles.forEach(p => {
+            const curDist = p.dist * (1 - easeIn);
+            const curAng = p.ang + easeIn * p.speed * 3;
+            const px = cx + Math.cos(curAng) * curDist;
+            const py = cy + Math.sin(curAng) * curDist * 0.8;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(px, py, p.size * (1 - easeIn * 0.6), 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        scatteredNumbers.forEach(item => {
+            const s = 1 - easeIn;
+            const ang = easeIn * item.twist;
+            const nx = cx + (item.startX * Math.cos(ang) - item.startY * Math.sin(ang)) * s;
+            const ny = cy + (item.startX * Math.sin(ang) + item.startY * Math.cos(ang)) * s;
+            const fontSize = Math.max(4, item.baseSize * s);
+
+            ctx.save();
+            ctx.translate(nx, ny);
+            ctx.rotate(ang * 1.5);
+            ctx.font = `900 ${fontSize}px 'DotGothic16', sans-serif`;
+            ctx.fillStyle = item.color;
+            ctx.strokeStyle = "#120E1D";
+            ctx.lineWidth = 3;
+            ctx.strokeText(item.num, 0, 0);
+            ctx.fillText(item.num, 0, 0);
+            ctx.restore();
+        });
+
+        const heroScale = Math.max(0.04, 1.55 * (1 - easeIn));
+        const spiralR = (1 - progress) * 75;
+        const hx = cx + Math.cos(progress * 9) * spiralR;
+        const hy = cy + Math.sin(progress * 9) * spiralR * 0.7;
+        ctx.save();
+        ctx.translate(hx, hy);
+        drawChibiTick(ctx, heroScale, progress * Math.PI * 4.5, elapsed * 0.025);
+        ctx.restore();
+
+        if (progress > 0.85) {
+            const fadeAlpha = (progress - 0.85) / 0.15;
+            ctx.fillStyle = `rgba(18, 14, 29, ${fadeAlpha})`;
+            ctx.fillRect(0, 0, w, h);
+        }
+
+        if (progress < 1) {
+            vortexAnimId = requestAnimationFrame(cleanRenderVortex);
+        } else {
+            finishIntro();
+        }
+    }
+
+    vortexAnimId = requestAnimationFrame(cleanRenderVortex);
+}
+
+/**
+ * ============================================================================
+ * 7. 高辨識度鐘面繪製引擎 (強化國小二年級 60 小格與長短針視覺)
+ * ============================================================================
+ */
+function drawClockFace(canvasId, hour, minute, hideMinuteHand = false) {
+    const canvas = document.getElementById(canvasId);
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = Math.min(w, h) / 2 - 12;
+
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 7, 0, Math.PI * 2);
+    ctx.fillStyle = "#5C4328";
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#120E1D";
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = "#FFFDF7";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#120E1D";
+    ctx.stroke();
+
+    // 60 小格刻度
+    for (let i = 0; i < 60; i++) {
+        const angle = (i * 6 - 90) * (Math.PI / 180);
+        const isMajor = i % 5 === 0;
+        const innerR = isMajor ? radius - 14 : radius - 8;
+        const outerR = radius - 2;
+
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(angle) * innerR, cy + Math.sin(angle) * innerR);
+        ctx.lineTo(cx + Math.cos(angle) * outerR, cy + Math.sin(angle) * outerR);
+        ctx.lineWidth = isMajor ? 3.5 : 1.5;
+        ctx.strokeStyle = isMajor ? "#120E1D" : "#64748B";
+        ctx.stroke();
+    }
+
+    // 整點數字 1~12
+    ctx.fillStyle = "#120E1D";
+    ctx.font = "900 20px 'Noto Sans TC', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let num = 1; num <= 12; num++) {
+        const angle = (num * 30 - 90) * (Math.PI / 180);
+        const numR = radius - 30;
+        ctx.fillText(String(num), cx + Math.cos(angle) * numR, cy + Math.sin(angle) * numR);
+    }
+
+    // 短針（時針）：珊瑚紅
+    const hourAngle = (((hour % 12) + minute / 60) * 30 - 90) * (Math.PI / 180);
+    const hourLen = radius * 0.50;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx - Math.cos(hourAngle) * 10, cy - Math.sin(hourAngle) * 10);
+    ctx.lineTo(cx + Math.cos(hourAngle) * hourLen, cy + Math.sin(hourAngle) * hourLen);
+    ctx.lineWidth = 8.5;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#FF5964";
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#120E1D";
+    ctx.stroke();
+    ctx.restore();
+
+    // 長針（分針）：金幣黃（若題目為點擊分針位置則隱藏分針讓學生點選）
+    if (!hideMinuteHand) {
+        const minAngle = (minute * 6 - 90) * (Math.PI / 180);
+        const minLen = radius * 0.78;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx - Math.cos(minAngle) * 14, cy - Math.sin(minAngle) * 14);
+        ctx.lineTo(cx + Math.cos(minAngle) * minLen, cy + Math.sin(minAngle) * minLen);
+        ctx.lineWidth = 5.5;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#F59E0B";
+        ctx.stroke();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#120E1D";
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = "#FFE74C";
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#120E1D";
+    ctx.stroke();
+}
+
+/**
+ * ============================================================================
+ * 8. 互動解謎彈窗與關卡進度邏輯（含鐘面直接點擊判讀與語音朗讀）
+ * ============================================================================
+ */
+function speakQuestionText(text) {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "zh-TW";
+    utter.rate = 0.95;
+    window.speechSynthesis.speak(utter);
+}
+
+function openPuzzleModal(pz) {
+    if (GameState.solvedIds.has(pz.id)) return;
+    SoundFX.playClick();
+
+    GameState.phase = "PUZZLE";
+    GameState.activePuzzle = pz;
+    document.getElementById("proximity-dialog").classList.remove("visible");
+
+    document.getElementById("pz-goal-tag").textContent = pz.goal;
+    document.getElementById("pz-question").textContent = pz.question;
+    document.getElementById("pz-subhint").textContent = pz.subHint || "";
+
+    const feedback = document.getElementById("pz-feedback");
+    feedback.className = "feedback-banner";
+    feedback.textContent = "";
+
+    const clock1El = document.getElementById("clockCanvas1");
+    const clock2Unit = document.getElementById("clock2-unit");
+    const clock1Label = document.getElementById("clock1-label");
+
+    clock1El.classList.remove("clock-canvas-interactive");
+
+    if (pz.dualClock) {
+        clock1Label.textContent = "開始時刻";
+        clock2Unit.classList.remove("hidden");
+        drawClockFace("clockCanvas1", pz.h1, pz.m1);
+        drawClockFace("clockCanvas2", pz.h2, pz.m2);
+    } else if (pz.type === "dial") {
+        clock1Label.textContent = "按鈕撥動指針";
+        clock2Unit.classList.add("hidden");
+        GameState.dialH = pz.initH;
+        GameState.dialM = pz.initM;
+        drawClockFace("clockCanvas1", GameState.dialH, GameState.dialM);
+    } else if (pz.type === "drag_dial") {
+        clock1Label.textContent = "拖動鐘面指針";
+        clock2Unit.classList.add("hidden");
+        clock1El.classList.add("clock-canvas-interactive");
+        GameState.dialH = pz.initH;
+        GameState.dialM = pz.initM;
+        drawClockFace("clockCanvas1", GameState.dialH, GameState.dialM);
+    } else if (pz.type === "click_hand") {
+        clock1Label.textContent = "點擊指針";
+        clock2Unit.classList.add("hidden");
+        clock1El.classList.add("clock-canvas-interactive");
+        drawClockFace("clockCanvas1", pz.h1, pz.m1, false);
+    } else if (pz.type === "click_dial_pos") {
+        clock1Label.textContent = "點擊鐘面位置";
+        clock2Unit.classList.add("hidden");
+        clock1El.classList.add("clock-canvas-interactive");
+        drawClockFace("clockCanvas1", pz.h1, 0, true);
+    } else {
+        clock1Label.textContent = "現在時刻";
+        clock2Unit.classList.add("hidden");
+        drawClockFace("clockCanvas1", pz.h1, pz.m1);
+    }
+
+    const optsBox = document.getElementById("pz-options");
+    const dialBox = document.getElementById("pz-dial-controls");
+    const dialHourRow = document.getElementById("dial-hour-row");
+    const dialMinRow = document.getElementById("dial-min-row");
+    optsBox.innerHTML = "";
+
+    if (pz.type === "choice") {
+        optsBox.classList.remove("hidden");
+        dialBox.classList.add("hidden");
+        pz.options.forEach(optText => {
+            const btn = document.createElement("button");
+            btn.className = "opt-btn";
+            btn.textContent = optText;
+            btn.onclick = () => checkAnswer(optText === pz.answer, pz);
+            optsBox.appendChild(btn);
+        });
+    } else if (pz.type === "dial") {
+        optsBox.classList.add("hidden");
+        dialBox.classList.remove("hidden");
+        dialHourRow.classList.remove("hidden");
+        dialMinRow.classList.remove("hidden");
+    } else if (pz.type === "drag_dial") {
+        optsBox.classList.add("hidden");
+        dialBox.classList.remove("hidden");
+        dialHourRow.classList.add("hidden");
+        dialMinRow.classList.add("hidden");
+    } else {
+        optsBox.classList.add("hidden");
+        dialBox.classList.add("hidden");
+    }
+
+    document.getElementById("puzzle-modal").classList.remove("hidden");
+}
+
+function closePuzzleModal() {
+    if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+    }
+    document.getElementById("puzzle-modal").classList.add("hidden");
+    GameState.activePuzzle = null;
+    if (GameState.phase === "PUZZLE") {
+        GameState.phase = "PLAYING";
+    }
+}
+
+// 計算點 (px, py) 到線段 (x1, y1)-(x2, y2) 的最短距離
+function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    let t = lenSq === 0 ? 0 : ((px - x1) * dx + (py - y1) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function handleClockCanvasClick(e) {
+    const pz = GameState.activePuzzle;
+    if (!pz || (pz.type !== "click_hand" && pz.type !== "click_dial_pos")) return;
+
+    const canvas = document.getElementById("clockCanvas1");
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const px = (e.clientX - rect.left) * scaleX;
+    const py = (e.clientY - rect.top) * scaleY;
+
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const radius = Math.min(canvas.width, canvas.height) / 2 - 12;
+
+    if (pz.type === "click_hand") {
+        const hourAngle = (((pz.h1 % 12) + pz.m1 / 60) * 30 - 90) * (Math.PI / 180);
+        const hx = cx + Math.cos(hourAngle) * (radius * 0.50);
+        const hy = cy + Math.sin(hourAngle) * (radius * 0.50);
+
+        const minAngle = (pz.m1 * 6 - 90) * (Math.PI / 180);
+        const mx = cx + Math.cos(minAngle) * (radius * 0.78);
+        const my = cy + Math.sin(minAngle) * (radius * 0.78);
+
+        const dHour = pointToSegmentDist(px, py, cx, cy, hx, hy);
+        const dMin = pointToSegmentDist(px, py, cx, cy, mx, my);
+
+        if (dHour > 24 && dMin > 24) {
+            SoundFX.playTick();
+            const fb = document.getElementById("pz-feedback");
+            fb.className = "feedback-banner error";
+            fb.textContent = "請直接點在時鐘的「長針」或「短針」上面喔！";
+            return;
+        }
+
+        const clickedHour = dHour < dMin;
+        const isCorrect = (pz.targetHand === "hour" && clickedHour) || (pz.targetHand === "minute" && !clickedHour);
+        checkAnswer(isCorrect, pz);
+    } else if (pz.type === "click_dial_pos") {
+        const distFromCenter = Math.hypot(px - cx, py - cy);
+        if (distFromCenter < 18 || distFromCenter > radius + 12) return;
+
+        let deg = Math.atan2(py - cy, px - cx) * (180 / Math.PI) + 90;
+        if (deg < 0) deg += 360;
+        const clickedMinute = Math.round(deg / 6) % 60;
+
+        // 允許前後 2 分鐘（約半大格）的觸控容錯，並即時畫出分針給學生看
+        drawClockFace("clockCanvas1", pz.h1, clickedMinute, false);
+        let diff = Math.abs(clickedMinute - pz.targetMinute);
+        if (diff > 30) diff = 60 - diff;
+
+        checkAnswer(diff <= 2, pz);
+    }
+}
+
+function checkAnswer(isCorrect, pz) {
+    const feedback = document.getElementById("pz-feedback");
+    if (isCorrect) {
+        SoundFX.playSuccess();
+        feedback.className = "feedback-banner success";
+        feedback.textContent = `🎉 答對了！你獲得了「${pz.rewardName} ${pz.rewardIcon}」！`;
+
+        GameState.solvedIds.add(pz.id);
+        Scene3D.markPuzzleSolved(pz.id);
+        updateHUD();
+
+        const currentCavePuzzles = CAVES_DATA[GameState.cave - 1];
+        const solvedCount = currentCavePuzzles.filter(p => GameState.solvedIds.has(p.id)).length;
+
+        setTimeout(() => {
+            closePuzzleModal();
+            if (solvedCount >= 5) {
+                Scene3D.spawnEscapeKey();
+                showToast("✨ 5 關全破！快去山洞中央拿取黃金鑰匙！");
+            } else {
+                showToast(`獲得 ${pz.rewardIcon} ${pz.rewardName}！（${solvedCount}/5）`);
+            }
+        }, 1000);
+    } else {
+        GameState.wrongCount++;
+        SoundFX.playError();
+        feedback.className = "feedback-banner error";
+        feedback.textContent = `再想想看喔！${pz.hint}`;
+    }
+}
+
+function showToast(text) {
+    const toast = document.getElementById("toast-msg");
+    toast.textContent = text;
+    toast.classList.add("show");
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => toast.classList.remove("show"), 3200);
+}
+
+function updateHUD() {
+    const currentCavePuzzles = CAVES_DATA[GameState.cave - 1];
+    const solvedCount = currentCavePuzzles.filter(p => GameState.solvedIds.has(p.id)).length;
+    document.getElementById("hud-stage").textContent = `山洞 ${GameState.cave} - ${solvedCount}/5`;
+
+    const slots = document.querySelectorAll("#inv-slots .inv-slot");
+    currentCavePuzzles.forEach((pz, idx) => {
+        if (GameState.solvedIds.has(pz.id)) {
+            slots[idx].textContent = pz.rewardIcon;
+            slots[idx].classList.add("unlocked");
+        } else {
+            slots[idx].textContent = "?";
+            slots[idx].classList.remove("unlocked");
+        }
+    });
+
+    const keySlot = document.getElementById("key-slot");
+    if (GameState.hasKey) {
+        keySlot.textContent = "🗝️";
+        keySlot.classList.add("unlocked");
+    } else {
+        keySlot.textContent = "🔒";
+        keySlot.classList.remove("unlocked");
+    }
+}
+
+function startCaveTimer() {
+    clearInterval(GameState.timerInterval);
+    GameState.timeLeft = 180;
+    const timerBox = document.getElementById("timer-display");
+    const timeText = document.getElementById("time-text");
+    timerBox.classList.remove("timer-warning");
+    timeText.textContent = "03:00";
+
+    GameState.timerInterval = setInterval(() => {
+        if (GameState.phase !== "PLAYING" && GameState.phase !== "PUZZLE") return;
+
+        GameState.timeLeft--;
+        if (GameState.cave === 1) GameState.cave1Elapsed++;
+        else GameState.cave2Elapsed++;
+
+        const m = Math.floor(Math.max(0, GameState.timeLeft) / 60);
+        const s = Math.max(0, GameState.timeLeft) % 60;
+        timeText.textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+
+        if (GameState.timeLeft <= 30) {
+            timerBox.classList.add("timer-warning");
+        }
+
+        if (GameState.timeLeft <= 0) {
+            clearInterval(GameState.timerInterval);
+            handleTimeUp();
+        }
+    }, 1000);
+}
+
+function handleCaveComplete() {
+    clearInterval(GameState.timerInterval);
+    document.getElementById("proximity-dialog").classList.remove("visible");
+
+    const overlay = document.getElementById("cave-transition-overlay");
+    const transTitle = document.getElementById("transition-title");
+    const transSub = document.getElementById("transition-sub");
+
+    if (GameState.cave === 1) {
+        GameState.phase = "TRANSITION";
+        Scene3D.triggerHeroReaction("happy", "🚪 走進第二個山洞！", 2.0);
+        overlay.style.background = "#120E1D";
+        transTitle.style.color = "#FFE74C";
+        transTitle.textContent = "🚪 穿過時光石門...";
+        transSub.style.color = "#4DEEEA";
+        transSub.textContent = "正在前往更深處的第二個山洞！";
+        overlay.style.opacity = "1";
+
+        setTimeout(() => {
+            GameState.cave = 2;
+            GameState.hasKey = false;
+            GameState.doorOpen = false;
+            GameState.chatterCooldown = 2.0;
+            Scene3D.playerPos = { x: -19.5, z: 0 };
+            Scene3D.targetPos = null;
+            Scene3D.camOrbit.yaw = 0;
+            Scene3D.camOrbit.pitch = 0.42;
+            Scene3D.buildStaticCave(2);
+            Scene3D.loadCaveProps(2);
+            updateHUD();
+
+            GameState.phase = "PLAYING";
+            overlay.style.opacity = "0";
+            startCaveTimer();
+            showToast("🚪 進入第二個山洞！地形變了，再解開 5 個機關並拿取鑰匙即可逃出！");
+        }, 1650);
+    } else {
+        GameState.phase = "ESCAPE_OUTRO";
+        Scene3D.triggerHeroReaction("celebrate", "🎉 衝出山洞啦！", 2.2);
+        SoundFX.playSuccess();
+        SheetLogger.sendRecord("");
+
+        overlay.style.background = "radial-gradient(circle at center, #FFFBEB 0%, #FDE68A 45%, #1E1B4B 100%)";
+        transTitle.style.color = "#120E1D";
+        transTitle.style.textShadow = "0 2px 8px rgba(255,255,255,0.8)";
+        transTitle.textContent = "☀️ 順利走出時光山洞！";
+        transSub.style.color = "#312E81";
+        transSub.textContent = "你成功回到原本的世界啦！";
+        overlay.style.opacity = "1";
+
+        setTimeout(() => {
+            GameState.phase = "END";
+            overlay.style.opacity = "0";
+            overlay.style.background = "#120E1D";
+            transTitle.style.textShadow = "3px 3px 0 #120E1D";
+
+            const totalSec = GameState.cave1Elapsed + GameState.cave2Elapsed;
+            document.getElementById("end-title").textContent = "🎉 恭喜成功逃出時光山洞！";
+            document.getElementById("end-desc").innerHTML = `
+                <p style="font-size:1.1rem; margin-bottom:8px;">太棒了！<strong>${GameState.student.className} 班 ${GameState.student.seatNumber} 號 ${GameState.student.studentName}</strong> 成功逃出兩座山洞！</p>
+                <p style="color:#FFE74C;">山洞 1 費時：${SheetLogger.formatSeconds(GameState.cave1Elapsed)} ｜ 山洞 2 費時：${SheetLogger.formatSeconds(GameState.cave2Elapsed)}</p>
+                <p style="color:#4DEEEA; margin-top:4px;">總費時：${SheetLogger.formatSeconds(totalSec)} ｜ 答錯次數：${GameState.wrongCount} 次</p>
+                <p style="font-size:0.85rem; color:#94A3B8; margin-top:10px;">✔ 成績與完成時間已自動同步記錄至老師的試算表</p>
+            `;
+            document.getElementById("end-screen").classList.remove("hidden");
+        }, 1850);
+    }
+}
+
+function handleTimeUp() {
+    closePuzzleModal();
+    document.getElementById("proximity-dialog").classList.remove("visible");
+    GameState.phase = "END";
+    SoundFX.playError();
+    SheetLogger.sendRecord(`山洞 ${GameState.cave} 超時未完成`);
+
+    document.getElementById("end-title").textContent = "⏰ 時間到啦！";
+    document.getElementById("end-desc").innerHTML = `
+        <p style="font-size:1.1rem; margin-bottom:8px;">3 分鐘到了，山洞的時光之門暫時關閉囉！</p>
+        <p style="color:#FFE74C;">別氣餒，你已經越來越熟悉看時鐘了，再挑戰一次一定能成功逃出！</p>
+        <p style="font-size:0.85rem; color:#94A3B8; margin-top:10px;">✔ 本次探索紀錄已同步至試算表</p>
+    `;
+    document.getElementById("end-screen").classList.remove("hidden");
+}
+
+function startNewGame() {
+    const classVal = document.getElementById("stu-class").value.trim();
+    const seatVal = document.getElementById("stu-seat").value.trim();
+    const nameVal = document.getElementById("stu-name").value.trim();
+    const errEl = document.getElementById("form-error-msg");
+
+    if (!classVal || !seatVal || !nameVal) {
+        SoundFX.playError();
+        errEl.textContent = "⚠️ 請先完整輸入「班級、座號、姓名」再開始冒險喔！";
+        return;
+    }
+    errEl.textContent = "";
+
+    GameState.student = {
+        className: classVal,
+        seatNumber: seatVal,
+        studentName: nameVal
+    };
+
+    SoundFX.init();
+    SoundFX.playClick();
+    SheetLogger.reset();
+
+    // 每次開始皆產生全新隨機題庫
+    CAVES_DATA = generateDistinctCavesData();
+
+    document.getElementById("start-screen").classList.add("hidden");
+    document.getElementById("end-screen").classList.add("hidden");
+    document.getElementById("exit-confirm-modal").classList.add("hidden");
+    document.getElementById("proximity-dialog").classList.remove("visible");
+
+    GameState.cave = 1;
+    GameState.solvedIds.clear();
+    GameState.hasKey = false;
+    GameState.doorOpen = false;
+    GameState.cave1Elapsed = 0;
+    GameState.cave2Elapsed = 0;
+    GameState.wrongCount = 0;
+    GameState.speechText = "";
+    GameState.speechTimer = 0;
+    GameState.chatterCooldown = 2.2;
+    GameState.bumpCooldown = 0;
+
+    Scene3D.playerPos = { x: -19.5, z: 0 };
+    Scene3D.targetPos = null;
+    Scene3D.camOrbit.yaw = 0;
+    Scene3D.camOrbit.pitch = 0.42;
+    Scene3D.buildStaticCave(1);
+    Scene3D.loadCaveProps(1);
+    updateHUD();
+
+    GameState.phase = "VORTEX";
+    playVortexIntro(() => {
+        GameState.phase = "PLAYING";
+        startCaveTimer();
+        showToast("💧 看左下角平面圖探索，找出 5 個微光設施並取得鑰匙！");
+    });
+}
+
+function exitToHome() {
+    clearInterval(GameState.timerInterval);
+    closePuzzleModal();
+    document.getElementById("proximity-dialog").classList.remove("visible");
+    document.getElementById("exit-confirm-modal").classList.add("hidden");
+    document.getElementById("end-screen").classList.add("hidden");
+
+    if (GameState.phase === "PLAYING" || GameState.phase === "PUZZLE" || GameState.phase === "VORTEX") {
+        SheetLogger.sendRecord(`中途按離開按鈕（停留在山洞 ${GameState.cave}）`);
+    }
+
+    GameState.phase = "START";
+    document.getElementById("start-screen").classList.remove("hidden");
+}
+
+/**
+ * ============================================================================
+ * 9. 事件綁定與主渲染迴圈
+ * ============================================================================
+ */
+function setupControls() {
+    // 行動裝置 / 平板觸控與按鍵全局解鎖 Web Audio
+    ["touchstart", "pointerdown", "keydown"].forEach(evtName => {
+        window.addEventListener(evtName, () => SoundFX.unlock(), { passive: true });
+    });
+
+    window.addEventListener("keydown", e => {
+        if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") Scene3D.keys.up = true;
+        if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") Scene3D.keys.down = true;
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") Scene3D.keys.left = true;
+        if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") Scene3D.keys.right = true;
+        if ((e.key === " " || e.key === "Enter") && GameState.phase === "PLAYING") {
+            const near = GameState.nearbyInteractable;
+            if (near && near.isPuzzle && !GameState.solvedIds.has(near.data.id)) {
+                openPuzzleModal(near.data);
+            }
+        }
+    });
+
+    window.addEventListener("keyup", e => {
+        if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") Scene3D.keys.up = false;
+        if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") Scene3D.keys.down = false;
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") Scene3D.keys.left = false;
+        if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") Scene3D.keys.right = false;
+    });
+
+    document.querySelectorAll(".d-btn").forEach(btn => {
+        const dir = btn.dataset.dir;
+        const setDir = val => {
+            if (val) SoundFX.unlock();
+            Scene3D.keys[dir] = val;
+        };
+        btn.addEventListener("pointerdown", e => { e.preventDefault(); setDir(true); });
+        btn.addEventListener("pointerup", e => { e.preventDefault(); setDir(false); });
+        btn.addEventListener("pointerleave", () => setDir(false));
+        btn.addEventListener("pointercancel", () => setDir(false));
+    });
+
+    document.getElementById("dialog-action-btn").onclick = () => {
+        const near = GameState.nearbyInteractable;
+        if (near && near.isPuzzle && !GameState.solvedIds.has(near.data.id)) {
+            openPuzzleModal(near.data);
+        }
+    };
+
+    document.getElementById("tts-read-btn").onclick = () => {
+        SoundFX.playClick();
+        const qText = document.getElementById("pz-question").textContent;
+        speakQuestionText(qText);
+    };
+
+    const clock1El = document.getElementById("clockCanvas1");
+    clock1El.onclick = handleClockCanvasClick;
+
+    // 支援在鐘面上直接按住滑鼠或手指拖動「時針」或「分針」到指定時間
+    let draggingHand = null; // "hour" | "minute" | null
+    let lastTickStep = -1;
+
+    function getClockPointerCoords(e) {
+        const rect = clock1El.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const px = (clientX - rect.left) * (clock1El.width / rect.width);
+        const py = (clientY - rect.top) * (clock1El.height / rect.height);
+        return { px, py };
+    }
+
+    function startClockDrag(e) {
+        const pz = GameState.activePuzzle;
+        if (!pz || pz.type !== "drag_dial") return;
+        const { px, py } = getClockPointerCoords(e);
+        const cx = clock1El.width / 2;
+        const cy = clock1El.height / 2;
+        const radius = Math.min(clock1El.width, clock1El.height) / 2 - 12;
+
+        const hourAngle = (((GameState.dialH % 12) + GameState.dialM / 60) * 30 - 90) * (Math.PI / 180);
+        const hx = cx + Math.cos(hourAngle) * (radius * 0.50);
+        const hy = cy + Math.sin(hourAngle) * (radius * 0.50);
+
+        const minAngle = (GameState.dialM * 6 - 90) * (Math.PI / 180);
+        const mx = cx + Math.cos(minAngle) * (radius * 0.78);
+        const my = cy + Math.sin(minAngle) * (radius * 0.78);
+
+        const dHour = pointToSegmentDist(px, py, cx, cy, hx, hy);
+        const dMin = pointToSegmentDist(px, py, cx, cy, mx, my);
+
+        if (dHour <= 28 || dMin <= 28) {
+            draggingHand = dHour < dMin ? "hour" : "minute";
+            lastTickStep = draggingHand === "hour" ? GameState.dialH : GameState.dialM;
+        }
+    }
+
+    function moveClockDrag(e) {
+        if (!draggingHand) return;
+        const pz = GameState.activePuzzle;
+        if (!pz || pz.type !== "drag_dial") {
+            draggingHand = null;
+            return;
+        }
+        e.preventDefault();
+        const { px, py } = getClockPointerCoords(e);
+        const cx = clock1El.width / 2;
+        const cy = clock1El.height / 2;
+        let deg = Math.atan2(py - cy, px - cx) * (180 / Math.PI) + 90;
+        if (deg < 0) deg += 360;
+
+        if (draggingHand === "hour") {
+            let hVal = Math.round(deg / 30) % 12;
+            if (hVal === 0) hVal = 12;
+            if (hVal !== lastTickStep) {
+                lastTickStep = hVal;
+                GameState.dialH = hVal;
+                SoundFX.playTick();
+                drawClockFace("clockCanvas1", GameState.dialH, GameState.dialM);
+            }
+        } else if (draggingHand === "minute") {
+            const mVal = Math.round(deg / 6) % 60;
+            if (mVal !== lastTickStep) {
+                // 判斷分針是否順時針或逆時針跨過 12（0 分），連動時針自動加減 1 小時
+                if (lastTickStep >= 45 && mVal <= 15) {
+                    GameState.dialH = GameState.dialH === 12 ? 1 : GameState.dialH + 1;
+                } else if (lastTickStep <= 15 && mVal >= 45) {
+                    GameState.dialH = GameState.dialH === 1 ? 12 : GameState.dialH - 1;
+                }
+                lastTickStep = mVal;
+                GameState.dialM = mVal;
+                SoundFX.playTick();
+                drawClockFace("clockCanvas1", GameState.dialH, GameState.dialM);
+            }
+        }
+    }
+
+    function endClockDrag() {
+        draggingHand = null;
+    }
+
+    clock1El.addEventListener("pointerdown", startClockDrag);
+    window.addEventListener("pointermove", moveClockDrag, { passive: false });
+    window.addEventListener("pointerup", endClockDrag);
+
+    // 輔助函式：按鈕調整分鐘時，若跨過整點（12）也像真實時鐘一樣自動進位／退位時針
+    function stepDialMinutes(deltaMin) {
+        SoundFX.playTick();
+        const rawM = GameState.dialM + deltaMin;
+        if (rawM >= 60) {
+            GameState.dialH = GameState.dialH === 12 ? 1 : GameState.dialH + 1;
+        } else if (rawM < 0) {
+            GameState.dialH = GameState.dialH === 1 ? 12 : GameState.dialH - 1;
+        }
+        GameState.dialM = (rawM + 60) % 60;
+        drawClockFace("clockCanvas1", GameState.dialH, GameState.dialM);
+    }
+
+    document.getElementById("btn-h-minus").onclick = () => {
+        SoundFX.playTick();
+        GameState.dialH = GameState.dialH === 1 ? 12 : GameState.dialH - 1;
+        drawClockFace("clockCanvas1", GameState.dialH, GameState.dialM);
+    };
+    document.getElementById("btn-h-plus").onclick = () => {
+        SoundFX.playTick();
+        GameState.dialH = GameState.dialH === 12 ? 1 : GameState.dialH + 1;
+        drawClockFace("clockCanvas1", GameState.dialH, GameState.dialM);
+    };
+    document.getElementById("btn-m-minus5").onclick = () => stepDialMinutes(-5);
+    document.getElementById("btn-m-minus1").onclick = () => stepDialMinutes(-1);
+    document.getElementById("btn-m-plus1").onclick = () => stepDialMinutes(1);
+    document.getElementById("btn-m-plus5").onclick = () => stepDialMinutes(5);
+
+    document.getElementById("submit-dial-btn").onclick = () => {
+        const pz = GameState.activePuzzle;
+        if (!pz) return;
+        const ok = (GameState.dialH === pz.targetH) && (GameState.dialM === pz.targetM);
+        checkAnswer(ok, pz);
+    };
+
+    document.getElementById("close-pz-btn").onclick = () => {
+        SoundFX.playClick();
+        closePuzzleModal();
+    };
+
+    document.getElementById("exit-game-btn").onclick = () => {
+        if (GameState.phase === "START") return;
+        SoundFX.playClick();
+        document.getElementById("exit-confirm-modal").classList.remove("hidden");
+    };
+    document.getElementById("cancel-exit-btn").onclick = () => {
+        SoundFX.playClick();
+        document.getElementById("exit-confirm-modal").classList.add("hidden");
+    };
+    document.getElementById("confirm-exit-btn").onclick = () => {
+        SoundFX.playClick();
+        exitToHome();
+    };
+
+    document.getElementById("start-btn").onclick = startNewGame;
+    document.getElementById("restart-btn").onclick = startNewGame;
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(Scene3D.clock.getDelta(), 0.05);
+    const elapsed = Scene3D.clock.getElapsedTime();
+
+    Scene3D.update(dt, elapsed);
+    if (Scene3D.renderer && Scene3D.scene && Scene3D.camera) {
+        Scene3D.renderer.render(Scene3D.scene, Scene3D.camera);
+    }
+}
+
+window.onload = function () {
+    Scene3D.init();
+    Scene3D.loadCaveProps(1);
+    setupControls();
+    animate();
+};
+</script>
+</body>
+</html>
